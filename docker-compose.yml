@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgres:16
+    container_name: slotsync_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: slotsync_password
+      POSTGRES_DB: slotsync
+      TZ: Asia/Kolkata
+    ports:
+      - "5434:5432"
+    volumes:
+      - slotsync_pgdata:/var/lib/postgresql/data
+
+volumes:
+  slotsync_pgdata:
