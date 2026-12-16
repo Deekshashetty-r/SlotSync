@@ -50,7 +50,7 @@ Get-Content db/triggers.sql  | docker exec -i slotsync_db psql -U postgres -d sl
 Get-Content db/views.sql     | docker exec -i slotsync_db psql -U postgres -d slotsync
 Get-Content db/roles.sql     | docker exec -i slotsync_db psql -U postgres -d slotsync
 ```
-## Run the BackeCreate API
+## Run the Backend API
 backend/.env
 ```
 PORT=5000
