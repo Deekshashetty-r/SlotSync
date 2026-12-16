@@ -29,9 +29,11 @@ async function seed() {
     // 1. Departments, Clubs & Central Administration
     const deptDefs = [
       { name: 'Computer Science & Engineering', type: 'DEPARTMENT' },
+      { name: 'Computer Science & Business Systems (CSBS)', type: 'DEPARTMENT' },
       { name: 'Electronics & Communication', type: 'DEPARTMENT' },
       { name: 'Coding Club', type: 'CLUB' },
       { name: 'Robotics Society', type: 'CLUB' },
+      { name: 'NUCLEUS Club', type: 'CLUB' },
       { name: 'Central Administration', type: 'ADMINISTRATION' },
     ];
 
@@ -80,6 +82,13 @@ async function seed() {
         isSuperAdmin: false,
       },
       {
+        name: 'Prof. Anitha Shenoy',
+        email: 'faculty.csbs@slotsync.edu',
+        role: 'FACULTY',
+        dept: 'Computer Science & Business Systems (CSBS)',
+        isSuperAdmin: false,
+      },
+      {
         name: 'Prof. Meera Iyer',
         email: 'faculty.ece@slotsync.edu',
         role: 'FACULTY',
@@ -100,6 +109,13 @@ async function seed() {
         dept: 'Robotics Society',
         isSuperAdmin: false,
       },
+      {
+        name: 'Karthik Shetty (NUCLEUS Club)',
+        email: 'nucleus.club@slotsync.edu',
+        role: 'CLUB_MEMBER',
+        dept: 'NUCLEUS Club',
+        isSuperAdmin: false,
+      },
     ];
 
     const userIds = {};
@@ -109,6 +125,7 @@ async function seed() {
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (email) DO UPDATE
          SET name = EXCLUDED.name,
+             password_hash = EXCLUDED.password_hash,
              role = EXCLUDED.role,
              dept_id = EXCLUDED.dept_id
          RETURNING user_id`,
@@ -131,44 +148,108 @@ async function seed() {
     // 3. Venues (resources)
     const venueDefs = [
       {
-        venue_name: 'Main Auditorium',
+        venue_name: 'Kalam Auditorium',
         venue_type: 'AUDITORIUM',
         capacity: 500,
-        location: 'Academic Block A, Ground Floor',
+        location: 'SJEC Campus',
         availability_status: 'AVAILABLE',
         managed_by: 'Central Administration',
       },
       {
-        venue_name: 'Central Seminar Hall',
+        venue_name: 'Spoorthi Hall',
+        venue_type: 'SEMINAR_HALL',
+        capacity: 200,
+        location: 'SJEC Campus',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Central Administration',
+      },
+      {
+        venue_name: 'Prerana Hall',
+        venue_type: 'SEMINAR_HALL',
+        capacity: 180,
+        location: 'SJEC Campus',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Central Administration',
+      },
+      {
+        venue_name: 'Fr. Fred Hall',
         venue_type: 'SEMINAR_HALL',
         capacity: 150,
-        location: 'Academic Block B, 2nd Floor',
+        location: 'SJEC Campus',
         availability_status: 'AVAILABLE',
         managed_by: 'Central Administration',
       },
       {
-        venue_name: 'CSE Innovation Lab',
+        venue_name: 'Computer Lab 3609',
         venue_type: 'LAB',
         capacity: 60,
-        location: 'CSE Wing, 3rd Floor',
+        location: '3rd Block',
         availability_status: 'AVAILABLE',
         managed_by: 'Computer Science & Engineering',
       },
       {
-        venue_name: 'LH-101 Smart Classroom',
-        venue_type: 'CLASSROOM',
-        capacity: 80,
-        location: 'Academic Block A, 1st Floor',
-        availability_status: 'AVAILABLE',
-        managed_by: 'Computer Science & Engineering',
-      },
-      {
-        venue_name: 'ECE Embedded Systems Lab',
+        venue_name: 'Computer Lab 3610',
         venue_type: 'LAB',
-        capacity: 45,
-        location: 'ECE Wing, 2nd Floor',
-        availability_status: 'UNDER_MAINTENANCE',
+        capacity: 60,
+        location: '3rd Block',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      {
+        venue_name: 'DBMS Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, Room 3611',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Business Systems (CSBS)',
+      },
+      {
+        venue_name: 'AI/ML Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, Room 3612',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      {
+        venue_name: 'Cloud Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '2nd Block, Room 2504',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Business Systems (CSBS)',
+      },
+      {
+        venue_name: 'Room 2201',
+        venue_type: 'CLASSROOM',
+        capacity: 70,
+        location: '2nd Block, 2nd Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Business Systems (CSBS)',
+      },
+      {
+        venue_name: 'Room 2202',
+        venue_type: 'CLASSROOM',
+        capacity: 70,
+        location: '2nd Block, 2nd Floor',
+        availability_status: 'AVAILABLE',
         managed_by: 'Electronics & Communication',
+      },
+      {
+        venue_name: 'Room 3101',
+        venue_type: 'CLASSROOM',
+        capacity: 75,
+        location: '3rd Block, 1st Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      {
+        venue_name: 'Room 3102',
+        venue_type: 'CLASSROOM',
+        capacity: 75,
+        location: '3rd Block, 1st Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
       },
     ];
 
@@ -251,6 +332,30 @@ async function seed() {
         description: 'Routine weekly problem-solving session for club members.',
         priority_level: 4,
       },
+      {
+        event_name: 'DBMS Mini-Project Viva',
+        event_type: 'EXAM',
+        description: 'End-semester DBMS mini-project evaluation for CSBS.',
+        priority_level: 1,
+      },
+      {
+        event_name: 'Cloud Native Architecture Workshop',
+        event_type: 'WORKSHOP',
+        description: 'Departmental hands-on lab on Docker and Kubernetes.',
+        priority_level: 2,
+      },
+      {
+        event_name: 'NUCLEUS Tech Talk: Open Source',
+        event_type: 'SEMINAR',
+        description: 'Student club session on open-source contributions and Git.',
+        priority_level: 3,
+      },
+      {
+        event_name: 'Embedded IoT Hands-on Session',
+        event_type: 'WORKSHOP',
+        description: 'ECE departmental practical session on ESP32 and MQTT.',
+        priority_level: 2,
+      },
     ];
 
     const eventIds = {};
@@ -278,19 +383,19 @@ async function seed() {
     const bookingDefs = [
       {
         userEmail: 'faculty.cse@slotsync.edu',
-        venueName: 'LH-101 Smart Classroom',
+        venueName: 'Spoorthi Hall',
         eventName: 'Mid-Semester Algorithms Exam',
         daysAhead: 3,
         startHour: 9,
         endHour: 12,
         attendees: 70,
         action: 'APPROVE',
-        adminEmail: 'cse.hod@slotsync.edu',
-        remarks: 'Exam slot approved by CSE HOD.',
+        adminEmail: 'admin@slotsync.edu',
+        remarks: 'Exam slot approved by Central Administration.',
       },
       {
         userEmail: 'coding.club@slotsync.edu',
-        venueName: 'Main Auditorium',
+        venueName: 'Kalam Auditorium',
         eventName: 'Weekly Competitive Programming Meetup',
         daysAhead: 5,
         startHour: 14,
@@ -303,7 +408,7 @@ async function seed() {
       {
         // Overlapping higher-priority request (>48h out) -> PENDING preemption candidate
         userEmail: 'faculty.cse@slotsync.edu',
-        venueName: 'Main Auditorium',
+        venueName: 'Kalam Auditorium',
         eventName: 'Departmental AI Symposium',
         daysAhead: 5,
         startHour: 15,
@@ -313,7 +418,7 @@ async function seed() {
       },
       {
         userEmail: 'coding.club@slotsync.edu',
-        venueName: 'Central Seminar Hall',
+        venueName: 'Prerana Hall',
         eventName: 'Annual Hackathon Kickoff',
         daysAhead: 6,
         startHour: 10,
@@ -323,7 +428,7 @@ async function seed() {
       },
       {
         userEmail: 'robotics.club@slotsync.edu',
-        venueName: 'CSE Innovation Lab',
+        venueName: 'Computer Lab 3609',
         eventName: 'Robotics Autonomous Bot Demo',
         daysAhead: 4,
         startHour: 15,
@@ -335,13 +440,59 @@ async function seed() {
       },
       {
         userEmail: 'coding.club@slotsync.edu',
-        venueName: 'Central Seminar Hall',
+        venueName: 'Spoorthi Hall',
         eventName: 'Weekly Competitive Programming Meetup',
         daysAhead: 7,
         startHour: 16,
         endHour: 18,
         attendees: 50,
         action: 'CANCEL',
+      },
+      {
+        userEmail: 'faculty.csbs@slotsync.edu',
+        venueName: 'DBMS Lab',
+        eventName: 'DBMS Mini-Project Viva',
+        daysAhead: 2,
+        startHour: 10,
+        endHour: 13,
+        attendees: 55,
+        action: 'APPROVE',
+        adminEmail: 'admin@slotsync.edu',
+        remarks: 'CSBS lab viva approved by Central Administration.',
+      },
+      {
+        userEmail: 'faculty.csbs@slotsync.edu',
+        venueName: 'Cloud Lab',
+        eventName: 'Cloud Native Architecture Workshop',
+        daysAhead: 4,
+        startHour: 10,
+        endHour: 12,
+        attendees: 50,
+        action: 'APPROVE',
+        adminEmail: 'admin@slotsync.edu',
+        remarks: 'Approved for CSBS workshop.',
+      },
+      {
+        userEmail: 'nucleus.club@slotsync.edu',
+        venueName: 'Fr. Fred Hall',
+        eventName: 'NUCLEUS Tech Talk: Open Source',
+        daysAhead: 3,
+        startHour: 14,
+        endHour: 16,
+        attendees: 110,
+        action: 'NONE',
+      },
+      {
+        userEmail: 'faculty.ece@slotsync.edu',
+        venueName: 'Room 2202',
+        eventName: 'Embedded IoT Hands-on Session',
+        daysAhead: 5,
+        startHour: 11,
+        endHour: 13,
+        attendees: 60,
+        action: 'APPROVE',
+        adminEmail: 'ece.hod@slotsync.edu',
+        remarks: 'Approved by ECE HOD.',
       },
     ];
 
@@ -413,6 +564,11 @@ async function seed() {
     console.log(
       `Seed completed successfully. Departments: ${deptDefs.length}, Users: ${userDefs.length}, Venues: ${venueDefs.length}, Priorities: ${priorityDefs.length}, Events: ${eventDefs.length}, Bookings created: ${createdBookings}, skipped (already present): ${skippedBookings}.`
     );
+    console.log('\nDemo Login Credentials (password for all: ' + DEFAULT_PASSWORD + '):');
+    console.log('  Admin   : admin@slotsync.edu / ' + DEFAULT_PASSWORD);
+    console.log('  Faculty : faculty.cse@slotsync.edu / ' + DEFAULT_PASSWORD);
+    console.log('  Club    : coding.club@slotsync.edu / ' + DEFAULT_PASSWORD);
+    console.log('  Club    : nucleus.club@slotsync.edu / ' + DEFAULT_PASSWORD);
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Seed failed, transaction rolled back:', err);

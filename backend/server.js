@@ -13,6 +13,7 @@ const approvalRoutes = require('./routes/approvals');
 const notificationRoutes = require('./routes/notifications');
 const auditRoutes = require('./routes/audit');
 const userRoutes = require('./routes/users');
+const adminRoutes = require('./routes/admin');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -28,6 +29,7 @@ app.use('/api/approvals', approvalRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/audit-logs', auditRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/admin', adminRoutes);
 
 app.get('/health', async (req, res) => {
   try {

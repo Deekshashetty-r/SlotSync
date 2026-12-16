@@ -100,7 +100,7 @@ GRANT EXECUTE ON FUNCTION
 TO admin_role;
 
 -- ============================================================================
--- 6. Views (Uncomment once Member D merges db/views.sql into dev)
+-- 6. Views
 -- ============================================================================
--- GRANT SELECT ON v_live_availability TO club_role, faculty_role, admin_role;
--- GRANT SELECT ON v_pending_queue, v_venue_utilization, v_dept_usage TO admin_role;
+GRANT SELECT ON v_live_availability TO club_role, faculty_role, admin_role;
+GRANT SELECT ON v_pending_queue, v_venue_utilization, v_dept_usage TO admin_role;

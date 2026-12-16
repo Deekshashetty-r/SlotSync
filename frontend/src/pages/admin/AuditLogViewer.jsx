@@ -23,11 +23,9 @@ export default function AuditLogViewer() {
   }, []);
 
   const filteredLogs = logs.filter((log) => {
+    const actor = log.user_name || log.actor_name || `User #${log.user_id}`;
     const matchesUser =
-      !userFilter ||
-      (log.user_name || `User #${log.user_id}`)
-        .toLowerCase()
-        .includes(userFilter.toLowerCase());
+      !userFilter || actor.toLowerCase().includes(userFilter.toLowerCase());
     const matchesEntity = entityFilter === 'ALL' || log.entity_name === entityFilter;
     const matchesDate =
       !dateFilter ||
@@ -111,7 +109,7 @@ export default function AuditLogViewer() {
                     })}
                   </td>
                   <td className="px-4 py-3 font-medium text-slate-900">
-                    {log.user_name || `User #${log.user_id ?? 'System'}`}
+                    {log.user_name || log.actor_name || `User #${log.user_id ?? 'System'}`}
                   </td>
                   <td className="px-4 py-3">
                     <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-indigo-700">

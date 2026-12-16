@@ -11,6 +11,14 @@ export default function Navbar({ user, onLogout }) {
                     <Link to="/book" className="hover:underline">Book Venue</Link>
                     <Link to="/my-bookings" className="hover:underline">My Bookings</Link>
                     <Link to="/notifications" className="hover:underline">Notifications</Link>
+                    {user.role === 'ADMIN' && (
+                        <Link
+                            to="/admin"
+                            className="bg-indigo-600 hover:bg-indigo-700 px-3 py-1 rounded font-medium"
+                        >
+                            Admin
+                        </Link>
+                    )}
                     <button
                         onClick={onLogout}
                         className="bg-red-600 hover:bg-red-700 px-3 py-1 rounded"
