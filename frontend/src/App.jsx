@@ -33,7 +33,7 @@ export default function App() {
           />
           <Route
             path="/calendar"
-            element={user ? <CalendarPage /> : <Navigate to="/login" replace />}
+            element={user ? <CalendarPage bookings={bookings} /> : <Navigate to="/login" replace />}
           />
           <Route
             path="/book"

@@ -10,15 +10,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fullcalendar/daygrid": "^6.1.22",
-    "@fullcalendar/interaction": "^6.1.22",
     "@fullcalendar/react": "^7.1.5",
-    "@fullcalendar/timegrid": "^6.1.22",
     "@tailwindcss/vite": "^4.3.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7",
-    "tailwindcss": "^4.3.5"
+    "tailwindcss": "^4.3.5",
+    "temporal-polyfill": "^1.0.9"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
