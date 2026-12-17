@@ -1,47 +1,135 @@
-export default function NotificationsPage({ notifications = [], onMarkRead, onMarkAllRead }) {
-    return (
-        <div className="max-w-4xl mx-auto p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
-                <div>
-                    <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Notifications</h1>
-                    <p className="text-slate-600 text-sm mt-1">Stay updated on booking approvals, rejections, and alerts.</p>
-                </div>
+import { useState } from 'react';
+import { Bell, Check, CheckCheck } from 'lucide-react';
 
-                <button
-                    onClick={onMarkAllRead}
-                    className="text-sm font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
-                >
-                    Mark all as read
-                </button>
-            </div>
+export default function NotificationsPage({
+  notifications = [],
+  onMarkRead,
+  onMarkAllRead,
+}) {
+  const [filter, setFilter] = useState('ALL');
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
 
-            <div className="space-y-3">
-                {notifications.map((n) => (
-                    <div
-                        key={n.notification_id}
-                        className={`rounded-2xl border p-5 flex items-center justify-between gap-4 transition-all duration-200 ${n.is_read
-                                ? 'bg-white/70 border-slate-200/80 text-slate-500'
-                                : 'bg-white border-indigo-200 border-l-4 border-l-indigo-600 shadow-sm hover:shadow-md'
-                            }`}
-                    >
-                        <div>
-                            <p className={`text-sm ${n.is_read ? 'text-slate-600' : 'font-semibold text-slate-900'}`}>
-                                {n.message}
-                            </p>
-                            <p className="text-xs text-slate-400 mt-1">{n.created_at}</p>
-                        </div>
+  const visible =
+    filter === 'UNREAD' ? notifications.filter((n) => !n.is_read) : notifications;
 
-                        {!n.is_read && (
-                            <button
-                                onClick={() => onMarkRead && onMarkRead(n.notification_id)}
-                                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-600 hover:text-white transition-all"
-                            >
-                                Mark Read
-                            </button>
-                        )}
-                    </div>
-                ))}
-            </div>
+  return (
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-white">
+              Notifications
+            </h1>
+            {unreadCount > 0 && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-400/25 tabular-nums">
+                {unreadCount} unread
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-slate-400 mt-1">
+            Stay updated on booking approvals, rejections, and schedule alerts.
+          </p>
         </div>
-    );
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-lg border border-white/[0.08] bg-[#11141d] p-0.5">
+            <button
+              type="button"
+              onClick={() => setFilter('ALL')}
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                filter === 'ALL'
+                  ? 'bg-white/[0.1] text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter('UNREAD')}
+              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                filter === 'UNREAD'
+                  ? 'bg-white/[0.1] text-white'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              Unread
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={unreadCount === 0}
+            onClick={onMarkAllRead}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-white/[0.08] bg-[#11141d] text-slate-200 hover:bg-white/[0.05] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            <CheckCheck className="w-3.5 h-3.5" />
+            <span>Mark all read</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Feed */}
+      {visible.length === 0 ? (
+        <div className="rounded-xl bg-[#11141d] border border-white/[0.08] p-12 text-center">
+          <div className="w-10 h-10 rounded-full bg-white/[0.05] border border-white/[0.08] text-slate-400 flex items-center justify-center mx-auto mb-3">
+            <Bell className="w-5 h-5" />
+          </div>
+          <p className="text-sm font-semibold text-white">
+            {filter === 'UNREAD' ? 'You are all caught up' : 'No notifications yet'}
+          </p>
+          <p className="text-xs text-slate-400 mt-1">
+            {filter === 'UNREAD'
+              ? 'All notifications have been marked as read.'
+              : 'Updates on your venue bookings will appear here.'}
+          </p>
+        </div>
+      ) : (
+        <div className="rounded-xl bg-[#11141d] border border-white/[0.08] divide-y divide-white/[0.06] overflow-hidden">
+          {visible.map((n) => (
+            <div
+              key={n.notification_id}
+              className={`px-5 py-4 flex items-start sm:items-center justify-between gap-4 transition-colors ${
+                n.is_read ? 'bg-transparent' : 'bg-indigo-500/[0.05]'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <span
+                  className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
+                    n.is_read ? 'bg-slate-700' : 'bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.6)]'
+                  }`}
+                />
+                <div>
+                  <p
+                    className={`text-sm ${
+                      n.is_read
+                        ? 'text-slate-400 font-normal'
+                        : 'text-slate-100 font-medium'
+                    }`}
+                  >
+                    {n.message}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1 tabular-nums">
+                    {n.created_at}
+                  </p>
+                </div>
+              </div>
+
+              {!n.is_read && (
+                <button
+                  type="button"
+                  onClick={() => onMarkRead && onMarkRead(n.notification_id)}
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-indigo-300 bg-indigo-500/10 border border-indigo-400/25 hover:bg-indigo-500/20 transition-colors cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Mark read</span>
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

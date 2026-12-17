@@ -19,56 +19,135 @@ export default function App() {
     setUser(null);
   };
 
+  const handleAddBooking = (newBooking) => {
+    setBookings((prev) => [newBooking, ...prev]);
+    setNotifications((prev) => [
+      {
+        notification_id: Date.now() + 1,
+        message: `Booking request "${newBooking.event_name}" for ${newBooking.venue_name} submitted and is PENDING review.`,
+        is_read: false,
+        created_at: new Date().toLocaleString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+      },
+      ...prev,
+    ]);
+  };
+
+  const handleCancelBooking = (bookingId) => {
+    const target = bookings.find((b) => b.booking_id === bookingId);
+    setBookings((prev) =>
+      prev.map((b) =>
+        b.booking_id === bookingId
+          ? {
+              ...b,
+              status: 'CANCELLED',
+              remarks: 'Cancelled by requester',
+              admin_remarks: 'Cancelled by requester',
+            }
+          : b
+      )
+    );
+    if (target) {
+      setNotifications((prev) => [
+        {
+          notification_id: Date.now() + 2,
+          message: `You cancelled "${target.event_name}" at ${target.venue_name}.`,
+          is_read: false,
+          created_at: new Date().toLocaleString('en-US', {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        },
+        ...prev,
+      ]);
+    }
+  };
+
+  const handleMarkRead = (notificationId) => {
+    setNotifications((prev) =>
+      prev.map((n) =>
+        n.notification_id === notificationId ? { ...n, is_read: true } : n
+      )
+    );
+  };
+
+  const handleMarkAllRead = () => {
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+  };
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
   return (
     <BrowserRouter>
-      <div className="min-h-screen bg-gray-100 text-slate-900">
-        <Navbar user={user} onLogout={handleLogout} />
-        <Routes>
-          <Route path="/" element={<Navigate to="/login" replace />} />
-          <Route path="/login" element={<LoginPage onLogin={setUser} />} />
-          <Route path="/register" element={<RegisterPage onLogin={setUser} />} />
-          <Route
-            path="/venues"
-            element={user ? <VenuesPage /> : <Navigate to="/login" replace />}
-          />
-          <Route
-            path="/calendar"
-            element={user ? <CalendarPage bookings={bookings} /> : <Navigate to="/login" replace />}
-          />
-          <Route
-            path="/book"
-            element={
-              user ? (
-                <BookingFormPage bookings={bookings} setBookings={setBookings} />
-              ) : (
-                <Navigate to="/login" replace />
-              )
-            }
-          />
-          <Route
-            path="/my-bookings"
-            element={
-              user ? (
-                <MyBookingsPage bookings={bookings} setBookings={setBookings} />
-              ) : (
-                <Navigate to="/login" replace />
-              )
-            }
-          />
-          <Route
-            path="/notifications"
-            element={
-              user ? (
-                <NotificationsPage
-                  notifications={notifications}
-                  setNotifications={setNotifications}
-                />
-              ) : (
-                <Navigate to="/login" replace />
-              )
-            }
-          />
-        </Routes>
+      <div className="min-h-screen bg-app-ambient text-slate-100 flex flex-col">
+        <Navbar user={user} onLogout={handleLogout} unreadCount={unreadCount} />
+        <main className="flex-1">
+          <Routes>
+            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/login" element={<LoginPage onLogin={setUser} />} />
+            <Route path="/register" element={<RegisterPage onLogin={setUser} />} />
+            <Route
+              path="/venues"
+              element={user ? <VenuesPage /> : <Navigate to="/login" replace />}
+            />
+            <Route
+              path="/calendar"
+              element={
+                user ? (
+                  <CalendarPage bookings={bookings} />
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
+              path="/book"
+              element={
+                user ? (
+                  <BookingFormPage
+                    bookings={bookings}
+                    onAddBooking={handleAddBooking}
+                  />
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
+              path="/my-bookings"
+              element={
+                user ? (
+                  <MyBookingsPage
+                    bookings={bookings}
+                    onCancel={handleCancelBooking}
+                  />
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
+              path="/notifications"
+              element={
+                user ? (
+                  <NotificationsPage
+                    notifications={notifications}
+                    onMarkRead={handleMarkRead}
+                    onMarkAllRead={handleMarkAllRead}
+                  />
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+          </Routes>
+        </main>
       </div>
     </BrowserRouter>
   );

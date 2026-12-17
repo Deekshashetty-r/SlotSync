@@ -1,7 +1,96 @@
 @import "tailwindcss";
 
-body {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 50%, #f1f5f9 100%);
+@layer base {
+  :root {
+    --surface-canvas: #090b10;
+    --surface-card: #11141d;
+    --surface-elevated: #171b26;
+    --border-hairline: rgba(255, 255, 255, 0.08);
+    --ink-primary: #f8fafc;
+    --ink-secondary: #94a3b8;
+    --ink-muted: #64748b;
+
+    /* FullCalendar Classic Dark Overrides */
+    --fc-classic-button: #171b26;
+    --fc-classic-button-border: rgba(255, 255, 255, 0.1);
+    --fc-classic-button-strong: #6366f1;
+    --fc-classic-button-strong-border: #6366f1;
+    --fc-classic-button-outline: rgba(99, 102, 241, 0.35);
+    --fc-classic-button-foreground: #e2e8f0;
+
+    --fc-classic-primary: #6366f1;
+    --fc-classic-primary-foreground: #ffffff;
+    --fc-classic-highlight: rgba(99, 102, 241, 0.14);
+    --fc-classic-today: rgba(99, 102, 241, 0.07);
+    --fc-classic-now: #f43f5e;
+
+    --fc-classic-background: #11141d;
+    --fc-classic-faint: rgba(255, 255, 255, 0.025);
+    --fc-classic-muted: rgba(255, 255, 255, 0.045);
+    --fc-classic-strong: rgba(255, 255, 255, 0.08);
+
+    --fc-classic-foreground: #f1f5f9;
+    --fc-classic-faint-foreground: #64748b;
+    --fc-classic-muted-foreground: #94a3b8;
+
+    --fc-classic-border: rgba(255, 255, 255, 0.08);
+    --fc-classic-strong-border: rgba(255, 255, 255, 0.14);
+  }
+
+  html {
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
     min-height: 100vh;
+  }
+}
+
+/* Subtle atmospheric dot grid & soft radial spotlight for auth canvas */
+.bg-subtle-grid {
+  background-color: #090b10;
+  background-image:
+    radial-gradient(ellipse 70% 50% at 50% 0%, rgba(99, 102, 241, 0.12), transparent 70%),
+    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px;
+}
+
+/* Subtle ambient top glow for app pages */
+.bg-app-ambient {
+  background-color: #090b10;
+  background-image: radial-gradient(ellipse 80% 35% at 50% -10%, rgba(99, 102, 241, 0.07), transparent 70%);
+}
+
+/* Refined FullCalendar typography & dark controls */
+.slotsync-calendar {
+  font-size: 0.875rem;
+}
+
+.slotsync-calendar .fc-classic-n5m {
+  font-size: 0.875rem;
+}
+
+.slotsync-calendar h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+}
+
+.slotsync-calendar button {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  border-radius: 0.5rem;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.slotsync-calendar .fc-event,
+.slotsync-calendar [data-event-id] {
+  cursor: pointer;
 }
