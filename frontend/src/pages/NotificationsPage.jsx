@@ -1,57 +1,47 @@
-export default function NotificationsPage({ notifications, setNotifications }) {
-    const markAsRead = (id) => {
-        setNotifications((prev) =>
-            prev.map((n) => (n.notification_id === id ? { ...n, is_read: true } : n))
-        );
-    };
-
-    const markAllRead = () => {
-        setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
-    };
-
+export default function NotificationsPage({ notifications = [], onMarkRead, onMarkAllRead }) {
     return (
-        <div className="max-w-3xl mx-auto p-6">
-            <div className="flex items-center justify-between mb-4">
-                <h1 className="text-2xl font-bold">Notifications</h1>
-                {notifications.some((n) => !n.is_read) && (
-                    <button
-                        type="button"
-                        onClick={markAllRead}
-                        className="text-sm text-blue-600 hover:underline font-medium"
-                    >
-                        Mark all as read
-                    </button>
-                )}
+        <div className="max-w-4xl mx-auto p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+                <div>
+                    <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Notifications</h1>
+                    <p className="text-slate-600 text-sm mt-1">Stay updated on booking approvals, rejections, and alerts.</p>
+                </div>
+
+                <button
+                    onClick={onMarkAllRead}
+                    className="text-sm font-semibold text-indigo-600 hover:text-indigo-800 transition-colors"
+                >
+                    Mark all as read
+                </button>
             </div>
 
-            {notifications.length === 0 ? (
-                <p className="text-gray-600 bg-white p-6 rounded shadow">No notifications yet.</p>
-            ) : (
-                <div className="space-y-3">
-                    {notifications.map((n) => (
-                        <div
-                            key={n.notification_id}
-                            className={`p-4 rounded shadow flex items-center justify-between gap-4 ${n.is_read ? 'bg-white text-gray-600' : 'bg-blue-50 border-l-4 border-blue-600 text-slate-900'
-                                }`}
-                        >
-                            <div>
-                                <p className="text-sm font-medium">{n.message}</p>
-                                <span className="text-xs text-gray-500">{n.created_at}</span>
-                            </div>
-
-                            {!n.is_read && (
-                                <button
-                                    type="button"
-                                    onClick={() => markAsRead(n.notification_id)}
-                                    className="text-xs bg-white border border-gray-300 hover:bg-gray-100 px-2.5 py-1 rounded shrink-0"
-                                >
-                                    Mark Read
-                                </button>
-                            )}
+            <div className="space-y-3">
+                {notifications.map((n) => (
+                    <div
+                        key={n.notification_id}
+                        className={`rounded-2xl border p-5 flex items-center justify-between gap-4 transition-all duration-200 ${n.is_read
+                                ? 'bg-white/70 border-slate-200/80 text-slate-500'
+                                : 'bg-white border-indigo-200 border-l-4 border-l-indigo-600 shadow-sm hover:shadow-md'
+                            }`}
+                    >
+                        <div>
+                            <p className={`text-sm ${n.is_read ? 'text-slate-600' : 'font-semibold text-slate-900'}`}>
+                                {n.message}
+                            </p>
+                            <p className="text-xs text-slate-400 mt-1">{n.created_at}</p>
                         </div>
-                    ))}
-                </div>
-            )}
+
+                        {!n.is_read && (
+                            <button
+                                onClick={() => onMarkRead && onMarkRead(n.notification_id)}
+                                className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-600 hover:text-white transition-all"
+                            >
+                                Mark Read
+                            </button>
+                        )}
+                    </div>
+                ))}
+            </div>
         </div>
     );
 }

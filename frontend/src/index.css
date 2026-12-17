@@ -1,1 +1,7 @@
 @import "tailwindcss";
+
+body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background: linear-gradient(135deg, #f8fafc 0%, #eef2ff 50%, #f1f5f9 100%);
+    min-height: 100vh;
+}

@@ -1,225 +1,204 @@
 import { useState } from 'react';
-import { MOCK_VENUES, PRIORITY_LEVELS } from '../data/mockData';
+import { useNavigate } from 'react-router-dom';
+import { MOCK_VENUES } from '../data/mockData';
 
-export default function BookingFormPage({ bookings, setBookings }) {
+export default function BookingFormPage({ bookings = [], onAddBooking }) {
+    const navigate = useNavigate();
     const [venueId, setVenueId] = useState(MOCK_VENUES[0].venue_id);
     const [eventName, setEventName] = useState('');
     const [eventType, setEventType] = useState('WORKSHOP');
-    const [priorityLevel, setPriorityLevel] = useState(3);
-    const [startTs, setStartTs] = useState('2026-12-17T10:00');
-    const [endTs, setEndTs] = useState('2026-12-17T12:00');
+    const [priority, setPriority] = useState(3);
+    const [startTime, setStartTime] = useState('2026-12-17T10:00');
+    const [endTime, setEndTime] = useState('2026-12-17T12:00');
     const [attendees, setAttendees] = useState(50);
-    const [feedback, setFeedback] = useState(null);
-    const [alternatives, setAlternatives] = useState([]);
+    const [error, setError] = useState('');
+    const [suggestedVenue, setSuggestedVenue] = useState(null);
 
-    const submitBooking = (targetVenueId = Number(venueId)) => {
-        const selectedVenue = MOCK_VENUES.find((v) => v.venue_id === Number(targetVenueId));
-        setFeedback(null);
-        setAlternatives([]);
-
-        if (selectedVenue.availability_status !== 'AVAILABLE') {
-            setFeedback({ type: 'error', text: 'Venue is currently UNDER_MAINTENANCE.' });
-            return;
-        }
-
-        if (Number(attendees) > selectedVenue.capacity) {
-            setFeedback({
-                type: 'error',
-                text: `Expected attendees (${attendees}) exceed venue capacity (${selectedVenue.capacity}).`,
-            });
-            return;
-        }
-
-        const newStart = new Date(startTs).getTime();
-        const newEnd = new Date(endTs).getTime();
-        if (newEnd <= newStart) {
-            setFeedback({ type: 'error', text: 'End time must be after start time.' });
-            return;
-        }
-
-        const hasOverlap = bookings.some((b) => {
-            if (b.venue_id !== selectedVenue.venue_id || b.status !== 'APPROVED') return false;
-            const bStart = new Date(b.start_ts).getTime();
-            const bEnd = new Date(b.end_ts).getTime();
-            return newStart < bEnd && newEnd > bStart;
-        });
-
-        if (hasOverlap) {
-            const altVenues = MOCK_VENUES.filter(
-                (v) =>
-                    v.venue_id !== selectedVenue.venue_id &&
-                    v.availability_status === 'AVAILABLE' &&
-                    v.capacity >= Number(attendees)
-            );
-            setAlternatives(altVenues);
-            setFeedback({
-                type: 'error',
-                text: 'Slot overlaps an APPROVED booking. Choose an alternative venue below or submit for admin review.',
-            });
-            return;
-        }
-
-        const created = {
-            booking_id: Date.now(),
-            venue_id: selectedVenue.venue_id,
-            venue_name: selectedVenue.venue_name,
-            event_name: eventName || `${eventType} Event`,
-            priority_level: Number(priorityLevel),
-            start_ts: startTs,
-            end_ts: endTs,
-            expected_attendees: Number(attendees),
-            status: 'PENDING',
-            remarks: 'Submitted via frontend',
-        };
-
-        setBookings([created, ...bookings]);
-        setFeedback({ type: 'success', text: 'Booking request submitted (PENDING).' });
-    };
+    const selectedVenue = MOCK_VENUES.find((v) => v.venue_id === Number(venueId));
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        submitBooking();
+        setError('');
+        setSuggestedVenue(null);
+
+        if (selectedVenue && Number(attendees) > selectedVenue.capacity) {
+            setError(`Capacity exceeded! ${selectedVenue.venue_name} only holds ${selectedVenue.capacity} seats.`);
+            return;
+        }
+
+        const start = new Date(startTime);
+        const end = new Date(endTime);
+        if (end <= start) {
+            setError('End time must be after start time.');
+            return;
+        }
+
+        const hasClash = bookings.some((b) => {
+            if (b.status === 'CANCELLED' || b.status === 'REJECTED') return false;
+            if (b.venue_id !== Number(venueId)) return false;
+            const bStart = new Date(b.start_ts);
+            const bEnd = new Date(b.end_ts);
+            return start < bEnd && end > bStart;
+        });
+
+        if (hasClash) {
+            const alt = MOCK_VENUES.find(
+                (v) =>
+                    v.venue_id !== Number(venueId) &&
+                    v.availability_status === 'AVAILABLE' &&
+                    v.capacity >= Number(attendees)
+            );
+            setError(`Time slot clash detected for ${selectedVenue.venue_name}!`);
+            if (alt) setSuggestedVenue(alt);
+            return;
+        }
+
+        onAddBooking({
+            booking_id: Date.now(),
+            venue_id: Number(venueId),
+            venue_name: selectedVenue.venue_name,
+            event_name: eventName,
+            event_type: eventType,
+            priority: Number(priority),
+            start_ts: startTime,
+            end_ts: endTime,
+            expected_attendees: Number(attendees),
+            status: 'PENDING',
+            admin_remarks: 'Waiting for admin approval',
+        });
+
+        navigate('/my-bookings');
     };
 
     return (
         <div className="max-w-2xl mx-auto p-6">
-            <h1 className="text-2xl font-bold mb-4">Request a Venue Booking</h1>
+            <div className="mb-6">
+                <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Request a Venue Booking</h1>
+                <p className="text-slate-600 text-sm mt-1">Fill in your event details below to reserve a campus space.</p>
+            </div>
 
-            {feedback && (
-                <div
-                    className={`p-3 rounded mb-4 text-sm ${feedback.type === 'error'
-                            ? 'bg-red-100 text-red-800'
-                            : 'bg-green-100 text-green-800'
-                        }`}
-                >
-                    {feedback.text}
-                </div>
-            )}
-
-            {alternatives.length > 0 && (
-                <div className="mb-4 p-4 border border-amber-300 bg-amber-50 rounded">
-                    <p className="font-semibold text-sm mb-2">Suggested Alternative Venues:</p>
-                    <div className="space-y-2">
-                        {alternatives.map((alt) => (
-                            <div key={alt.venue_id} className="flex items-center justify-between bg-white p-2 rounded border">
-                                <span className="text-sm">
-                                    {alt.venue_name} (Cap: {alt.capacity}, {alt.location})
-                                </span>
+            <div className="rounded-2xl bg-white/90 border border-slate-200/80 shadow-sm p-6 sm:p-8">
+                {error && (
+                    <div className="mb-5 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+                        <p className="font-semibold">{error}</p>
+                        {suggestedVenue && (
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                <span>Suggested alternative: <strong>{suggestedVenue.venue_name}</strong> ({suggestedVenue.capacity} seats)</span>
                                 <button
                                     type="button"
                                     onClick={() => {
-                                        setVenueId(alt.venue_id);
-                                        submitBooking(alt.venue_id);
+                                        setVenueId(suggestedVenue.venue_id);
+                                        setError('');
+                                        setSuggestedVenue(null);
                                     }}
-                                    className="bg-blue-600 text-white text-xs px-3 py-1.5 rounded"
+                                    className="px-3 py-1 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition-all"
                                 >
-                                    One-Click Rebook
+                                    Switch Venue
                                 </button>
                             </div>
-                        ))}
+                        )}
                     </div>
-                </div>
-            )}
+                )}
 
-            <form onSubmit={handleSubmit} className="space-y-4 bg-white p-6 rounded shadow">
-                <div>
-                    <label className="block text-sm font-medium mb-1">Venue</label>
-                    <select
-                        value={venueId}
-                        onChange={(e) => setVenueId(e.target.value)}
-                        className="w-full border rounded px-3 py-2"
-                    >
-                        {MOCK_VENUES.map((v) => (
-                            <option key={v.venue_id} value={v.venue_id}>
-                                {v.venue_name} (Cap: {v.capacity})
-                            </option>
-                        ))}
-                    </select>
-                </div>
-
-                <div>
-                    <label className="block text-sm font-medium mb-1">Event Name</label>
-                    <input
-                        type="text"
-                        required
-                        value={eventName}
-                        onChange={(e) => setEventName(e.target.value)}
-                        className="w-full border rounded px-3 py-2"
-                        placeholder="e.g., AI Workshop"
-                    />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <form onSubmit={handleSubmit} className="space-y-5">
                     <div>
-                        <label className="block text-sm font-medium mb-1">Event Type</label>
-                        <input
-                            type="text"
-                            required
-                            value={eventType}
-                            onChange={(e) => setEventType(e.target.value)}
-                            className="w-full border rounded px-3 py-2"
-                        />
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-medium mb-1">Priority Level</label>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">Venue</label>
                         <select
-                            value={priorityLevel}
-                            onChange={(e) => setPriorityLevel(e.target.value)}
-                            className="w-full border rounded px-3 py-2"
+                            value={venueId}
+                            onChange={(e) => setVenueId(e.target.value)}
+                            className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all"
                         >
-                            {PRIORITY_LEVELS.map((p) => (
-                                <option key={p.level} value={p.level}>
-                                    {p.label}
+                            {MOCK_VENUES.map((v) => (
+                                <option key={v.venue_id} value={v.venue_id}>
+                                    {v.venue_name} (Cap: {v.capacity})
                                 </option>
                             ))}
                         </select>
                     </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label className="block text-sm font-medium mb-1">Start Time</label>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">Event Name</label>
                         <input
-                            type="datetime-local"
+                            type="text"
                             required
-                            value={startTs}
-                            onChange={(e) => setStartTs(e.target.value)}
-                            className="w-full border rounded px-3 py-2"
+                            value={eventName}
+                            onChange={(e) => setEventName(e.target.value)}
+                            placeholder="e.g., AI Workshop"
+                            className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all"
                         />
                     </div>
 
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1.5">Event Type</label>
+                            <input
+                                type="text"
+                                required
+                                value={eventType}
+                                onChange={(e) => setEventType(e.target.value)}
+                                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1.5">Priority Level</label>
+                            <select
+                                value={priority}
+                                onChange={(e) => setPriority(e.target.value)}
+                                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm bg-white outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all"
+                            >
+                                <option value="1">1 - Critical Academic / Exam</option>
+                                <option value="2">2 - Department Event</option>
+                                <option value="3">3 - Major Club Event</option>
+                                <option value="4">4 - Casual Meetup</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1.5">Start Time</label>
+                            <input
+                                type="datetime-local"
+                                required
+                                value={startTime}
+                                onChange={(e) => setStartTime(e.target.value)}
+                                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="block text-sm font-medium text-slate-700 mb-1.5">End Time</label>
+                            <input
+                                type="datetime-local"
+                                required
+                                value={endTime}
+                                onChange={(e) => setEndTime(e.target.value)}
+                                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all"
+                            />
+                        </div>
+                    </div>
+
                     <div>
-                        <label className="block text-sm font-medium mb-1">End Time</label>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">Expected Attendees</label>
                         <input
-                            type="datetime-local"
+                            type="number"
+                            min="1"
                             required
-                            value={endTs}
-                            onChange={(e) => setEndTs(e.target.value)}
-                            className="w-full border rounded px-3 py-2"
+                            value={attendees}
+                            onChange={(e) => setAttendees(e.target.value)}
+                            className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-all"
                         />
                     </div>
-                </div>
 
-                <div>
-                    <label className="block text-sm font-medium mb-1">Expected Attendees</label>
-                    <input
-                        type="number"
-                        min="1"
-                        required
-                        value={attendees}
-                        onChange={(e) => setAttendees(e.target.value)}
-                        className="w-full border rounded px-3 py-2"
-                    />
-                </div>
-
-                <button
-                    type="submit"
-                    className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded font-medium"
-                >
-                    Submit Booking Request
-                </button>
-            </form>
+                    <button
+                        type="submit"
+                        className="w-full py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-semibold rounded-xl shadow-md shadow-indigo-500/25 transition-all"
+                    >
+                        Submit Booking Request
+                    </button>
+                </form>
+            </div>
         </div>
     );
 }
