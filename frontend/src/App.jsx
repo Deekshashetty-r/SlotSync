@@ -34,10 +34,7 @@ export default function App() {
 
   useEffect(() => {
     const token = localStorage.getItem('token');
-    if (!token) {
-      setAuthReady(true);
-      return;
-    }
+    if (!token) return;
 
     let cancelled = false;
     api
@@ -60,13 +57,21 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (user) {
-      refreshData();
-    } else {
-      setBookings([]);
-      setNotifications([]);
-    }
-  }, [user, refreshData]);
+    if (!user) return;
+    let cancelled = false;
+    Promise.all([api.getBookings(false), api.getNotifications()])
+      .then(([bookingsRes, notificationsRes]) => {
+        if (cancelled) return;
+        setBookings(bookingsRes.bookings || []);
+        setNotifications(notificationsRes.notifications || []);
+      })
+      .catch((err) => {
+        console.error('Failed to load user data:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -75,9 +80,11 @@ export default function App() {
     setNotifications([]);
   };
 
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center text-slate-600">
+      <div className="min-h-screen bg-app-ambient text-slate-300 flex items-center justify-center text-sm">
         Restoring session...
       </div>
     );
@@ -85,76 +92,85 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <div className="min-h-screen bg-gray-100 text-slate-900">
-        <Navbar user={user} onLogout={handleLogout} />
-        <Routes>
-          <Route
-            path="/"
-            element={<Navigate to={user ? (user.role === 'ADMIN' ? '/admin' : '/venues') : '/login'} replace />}
-          />
-          <Route path="/login" element={<LoginPage onLogin={setUser} />} />
-          <Route path="/register" element={<RegisterPage onLogin={setUser} />} />
-          <Route
-            path="/venues"
-            element={user ? <VenuesPage /> : <Navigate to="/login" replace />}
-          />
-          <Route
-            path="/calendar"
-            element={
-              user ? (
-                <CalendarPage bookings={bookings} onRefresh={refreshData} />
-              ) : (
-                <Navigate to="/login" replace />
-              )
-            }
-          />
-          <Route
-            path="/book"
-            element={
-              user ? (
-                <BookingFormPage onBookingCreated={refreshData} />
-              ) : (
-                <Navigate to="/login" replace />
-              )
-            }
-          />
-          <Route
-            path="/my-bookings"
-            element={
-              user ? (
-                <MyBookingsPage user={user} onRefresh={refreshData} />
-              ) : (
-                <Navigate to="/login" replace />
-              )
-            }
-          />
-          <Route
-            path="/notifications"
-            element={
-              user ? (
-                <NotificationsPage
-                  notifications={notifications}
-                  setNotifications={setNotifications}
-                  onRefresh={refreshData}
+      <div className="min-h-screen bg-app-ambient text-slate-100 flex flex-col">
+        <Navbar user={user} onLogout={handleLogout} unreadCount={unreadCount} />
+        <main className="flex-1">
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <Navigate
+                  to={user ? (user.role === 'ADMIN' ? '/admin' : '/venues') : '/login'}
+                  replace
                 />
-              ) : (
-                <Navigate to="/login" replace />
-              )
-            }
-          />
-          <Route
-            path="/admin"
-            element={
-              user?.role === 'ADMIN' ? (
-                <AdminLayout />
-              ) : user ? (
-                <Navigate to="/venues" replace />
-              ) : (
-                <Navigate to="/login" replace />
-              )
-            }
-          />
-        </Routes>
+              }
+            />
+            <Route path="/login" element={<LoginPage onLogin={setUser} />} />
+            <Route path="/register" element={<RegisterPage onLogin={setUser} />} />
+            <Route
+              path="/venues"
+              element={user ? <VenuesPage /> : <Navigate to="/login" replace />}
+            />
+            <Route
+              path="/calendar"
+              element={
+                user ? (
+                  <CalendarPage bookings={bookings} />
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
+              path="/book"
+              element={
+                user ? (
+                  <BookingFormPage bookings={bookings} onBookingCreated={refreshData} />
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
+              path="/my-bookings"
+              element={
+                user ? (
+                  <MyBookingsPage user={user} onRefresh={refreshData} />
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
+              path="/notifications"
+              element={
+                user ? (
+                  <NotificationsPage
+                    notifications={notifications}
+                    setNotifications={setNotifications}
+                    onRefresh={refreshData}
+                  />
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                user?.role === 'ADMIN' ? (
+                  <div className="text-slate-900">
+                    <AdminLayout />
+                  </div>
+                ) : user ? (
+                  <Navigate to="/venues" replace />
+                ) : (
+                  <Navigate to="/login" replace />
+                )
+              }
+            />
+          </Routes>
+        </main>
       </div>
     </BrowserRouter>
   );
