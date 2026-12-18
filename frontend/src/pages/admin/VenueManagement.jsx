@@ -12,6 +12,7 @@ const EMPTY_FORM = {
 
 export default function VenueManagement() {
   const [venues, setVenues] = useState([]);
+  const [departments, setDepartments] = useState([]);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
   const [feedback, setFeedback] = useState(null);
@@ -20,8 +21,19 @@ export default function VenueManagement() {
   useEffect(() => {
     async function loadVenues() {
       try {
-        const res = await adminApi.getVenues();
-        setVenues(res.data);
+        const [venuesRes, deptsRes] = await Promise.all([
+          adminApi.getVenues(),
+          adminApi.getDepartments(),
+        ]);
+        const loadedDepts = deptsRes.data || [];
+        setVenues(venuesRes.data || []);
+        setDepartments(loadedDepts);
+        if (loadedDepts.length > 0) {
+          setForm((prev) => ({
+            ...prev,
+            managed_by_dept_id: loadedDepts[0].dept_id,
+          }));
+        }
       } catch (err) {
         setFeedback({ type: 'error', text: err.message });
       } finally {
@@ -42,18 +54,26 @@ export default function VenueManagement() {
 
     try {
       if (editingId) {
-        await adminApi.updateVenue(editingId, payload);
+        const res = await adminApi.updateVenue(editingId, payload);
+        const updated = res.data || payload;
         setVenues((prev) =>
-          prev.map((v) => (v.venue_id === editingId ? { ...v, ...payload } : v))
+          prev.map((v) => (v.venue_id === editingId ? { ...v, ...updated } : v))
         );
         setFeedback({ type: 'success', text: `Updated "${payload.venue_name}".` });
         setEditingId(null);
       } else {
         const res = await adminApi.createVenue(payload);
-        setVenues((prev) => [...prev, { ...payload, venue_id: res.data.venue_id || Date.now() }]);
+        const created = res.data || {};
+        setVenues((prev) => [
+          ...prev,
+          { ...payload, ...created, venue_id: created.venue_id || Date.now() },
+        ]);
         setFeedback({ type: 'success', text: `Added new venue "${payload.venue_name}".` });
       }
-      setForm(EMPTY_FORM);
+      setForm({
+        ...EMPTY_FORM,
+        managed_by_dept_id: departments[0]?.dept_id || EMPTY_FORM.managed_by_dept_id,
+      });
     } catch (err) {
       setFeedback({ type: 'error', text: err.message });
     }
@@ -134,7 +154,7 @@ export default function VenueManagement() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
           <input
             required
             type="text"
@@ -165,11 +185,22 @@ export default function VenueManagement() {
           <input
             required
             type="text"
-            placeholder="Location (e.g., AB2, 3rd Floor)"
+            placeholder="Location (e.g., 3rd Block)"
             value={form.location}
             onChange={(e) => setForm({ ...form, location: e.target.value })}
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
+          <select
+            value={form.managed_by_dept_id}
+            onChange={(e) => setForm({ ...form, managed_by_dept_id: Number(e.target.value) })}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+          >
+            {departments.map((d) => (
+              <option key={d.dept_id} value={d.dept_id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
           <button
             type="submit"
             className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"

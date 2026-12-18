@@ -4,6 +4,19 @@ const pool = require('./db');
 const SALT_ROUNDS = 10;
 const DEFAULT_PASSWORD = 'Password@123';
 
+const LEGACY_GUESSED_VENUES = [
+  'Prerana Hall',
+  'Computer Lab 3609',
+  'Computer Lab 3610',
+  'DBMS Lab',
+  'AI/ML Lab',
+  'Cloud Lab',
+  'Room 2201',
+  'Room 2202',
+  'Room 3101',
+  'Room 3102',
+];
+
 /**
  * Computes a TIMESTAMPTZ in Asia/Kolkata at N days from today at the given hour.
  */
@@ -19,6 +32,21 @@ async function futureIstTimestamp(client, daysAhead, hour) {
   return rows[0].ts;
 }
 
+function buildClassroomDefs(rooms, location, managedBy, overrides = {}) {
+  return rooms.map((room) => {
+    const label = overrides[room]?.name || `Room ${room}`;
+    const capacity = overrides[room]?.capacity || 65;
+    return {
+      venue_name: label,
+      venue_type: 'CLASSROOM',
+      capacity,
+      location,
+      availability_status: 'AVAILABLE',
+      managed_by: managedBy,
+    };
+  });
+}
+
 async function seed() {
   const client = await pool.connect();
 
@@ -29,9 +57,13 @@ async function seed() {
     // 1. Departments, Clubs & Central Administration
     const deptDefs = [
       { name: 'Computer Science & Engineering', type: 'DEPARTMENT' },
+      { name: 'Computer Science & Business Systems (CSBS)', type: 'DEPARTMENT' },
       { name: 'Electronics & Communication', type: 'DEPARTMENT' },
+      { name: 'Basic Sciences & Humanities', type: 'DEPARTMENT' },
+      { name: 'Mechanical / General Engineering', type: 'DEPARTMENT' },
       { name: 'Coding Club', type: 'CLUB' },
       { name: 'Robotics Society', type: 'CLUB' },
+      { name: 'NUCLEUS Club', type: 'CLUB' },
       { name: 'Central Administration', type: 'ADMINISTRATION' },
     ];
 
@@ -80,6 +112,13 @@ async function seed() {
         isSuperAdmin: false,
       },
       {
+        name: 'Prof. Anitha Shenoy',
+        email: 'faculty.csbs@slotsync.edu',
+        role: 'FACULTY',
+        dept: 'Computer Science & Business Systems (CSBS)',
+        isSuperAdmin: false,
+      },
+      {
         name: 'Prof. Meera Iyer',
         email: 'faculty.ece@slotsync.edu',
         role: 'FACULTY',
@@ -100,6 +139,13 @@ async function seed() {
         dept: 'Robotics Society',
         isSuperAdmin: false,
       },
+      {
+        name: 'Karthik Shetty (NUCLEUS Club)',
+        email: 'nucleus.club@slotsync.edu',
+        role: 'CLUB_MEMBER',
+        dept: 'NUCLEUS Club',
+        isSuperAdmin: false,
+      },
     ];
 
     const userIds = {};
@@ -109,6 +155,7 @@ async function seed() {
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (email) DO UPDATE
          SET name = EXCLUDED.name,
+             password_hash = EXCLUDED.password_hash,
              role = EXCLUDED.role,
              dept_id = EXCLUDED.dept_id
          RETURNING user_id`,
@@ -128,48 +175,382 @@ async function seed() {
       }
     }
 
-    // 3. Venues (resources)
+    // Remove legacy placeholder venues (if present from earlier seed) cleanly
+    await client.query(
+      `DELETE FROM booking
+       WHERE venue_id IN (SELECT venue_id FROM venue WHERE venue_name = ANY($1))`,
+      [LEGACY_GUESSED_VENUES]
+    );
+    await client.query(
+      `DELETE FROM venue WHERE venue_name = ANY($1)`,
+      [LEGACY_GUESSED_VENUES]
+    );
+
+    // 3. Exact 79 SJEC Venues (1 Auditorium, 3 Seminar Halls, 32 Labs, 43 Classrooms)
     const venueDefs = [
+      // 1. AUDITORIUM (1)
       {
-        venue_name: 'Main Auditorium',
+        venue_name: 'Kalam Auditorium',
         venue_type: 'AUDITORIUM',
         capacity: 500,
-        location: 'Academic Block A, Ground Floor',
+        location: '2nd Block, 5th Floor',
         availability_status: 'AVAILABLE',
         managed_by: 'Central Administration',
       },
+
+      // 2. SEMINAR_HALL (3)
       {
-        venue_name: 'Central Seminar Hall',
+        venue_name: 'Prerana Hall (3012)',
         venue_type: 'SEMINAR_HALL',
-        capacity: 150,
-        location: 'Academic Block B, 2nd Floor',
+        capacity: 100,
+        location: '3rd Block, Ground Floor',
         availability_status: 'AVAILABLE',
         managed_by: 'Central Administration',
       },
       {
-        venue_name: 'CSE Innovation Lab',
+        venue_name: 'Spoorthi Hall',
+        venue_type: 'SEMINAR_HALL',
+        capacity: 100,
+        location: '3rd Block, 7th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Central Administration',
+      },
+      {
+        venue_name: 'Fr. Fred Hall',
+        venue_type: 'SEMINAR_HALL',
+        capacity: 50,
+        location: '1st Block',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Central Administration',
+      },
+
+      // 3. LAB — 3rd Block (23)
+      // Ground Floor
+      {
+        venue_name: '3002 – Tinkering & Engineering Exploration Lab 2',
         venue_type: 'LAB',
         capacity: 60,
-        location: 'CSE Wing, 3rd Floor',
+        location: '3rd Block, Ground Floor',
         availability_status: 'AVAILABLE',
-        managed_by: 'Computer Science & Engineering',
+        managed_by: 'Mechanical / General Engineering',
       },
       {
-        venue_name: 'LH-101 Smart Classroom',
-        venue_type: 'CLASSROOM',
-        capacity: 80,
-        location: 'Academic Block A, 1st Floor',
-        availability_status: 'AVAILABLE',
-        managed_by: 'Computer Science & Engineering',
-      },
-      {
-        venue_name: 'ECE Embedded Systems Lab',
+        venue_name: '3003 – Applied Engineering & Computational Analysis Lab (AECAL)',
         venue_type: 'LAB',
-        capacity: 45,
-        location: 'ECE Wing, 2nd Floor',
-        availability_status: 'UNDER_MAINTENANCE',
+        capacity: 60,
+        location: '3rd Block, Ground Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Mechanical / General Engineering',
+      },
+      {
+        venue_name: '3006 – Chemistry Lab 1',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, Ground Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Basic Sciences & Humanities',
+      },
+      {
+        venue_name: '3007 – Chemistry Lab 2',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, Ground Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Basic Sciences & Humanities',
+      },
+      // 1st Floor
+      {
+        venue_name: '3106 – Mathematics Research Lab',
+        venue_type: 'LAB',
+        capacity: 30,
+        location: '3rd Block, 1st Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Basic Sciences & Humanities',
+      },
+      {
+        venue_name: '3107 – English Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 1st Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Basic Sciences & Humanities',
+      },
+      // 2nd Floor
+      {
+        venue_name: '3207 – MATLAB Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 2nd Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Basic Sciences & Humanities',
+      },
+      {
+        venue_name: '3209 – Physics Research Lab',
+        venue_type: 'LAB',
+        capacity: 30,
+        location: '3rd Block, 2nd Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Basic Sciences & Humanities',
+      },
+      // 3rd Floor
+      {
+        venue_name: '3306/3307 – EGD Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 3rd Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Mechanical / General Engineering',
+      },
+      {
+        venue_name: '3312/3313 – Computer Aided Machine Drawing (CAMD) Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 3rd Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Mechanical / General Engineering',
+      },
+      // 4th Floor
+      {
+        venue_name: '3401 – Industrial Automation & PLC Programming Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 4th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Mechanical / General Engineering',
+      },
+      {
+        venue_name: '3406/3407 – Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 4th Floor',
+        availability_status: 'AVAILABLE',
         managed_by: 'Electronics & Communication',
       },
+      {
+        venue_name: '3410/3411 – Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 4th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Electronics & Communication',
+      },
+      // 5th Floor
+      {
+        venue_name: '3502 – NoSQL / SSCD Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 5th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      {
+        venue_name: '3509 – DS / AIML / DPD Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 5th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      {
+        venue_name: '3510 – Cisco / DPD / Project Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 5th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      {
+        venue_name: '3516 – Research Lab',
+        venue_type: 'LAB',
+        capacity: 30,
+        location: '3rd Block, 5th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      {
+        venue_name: '3517 – DBMS / Cloud Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 5th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      // 6th Floor (Dept. of ICBS / CSBS)
+      {
+        venue_name: '3608 – AI / OOP (Java) / ML Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 6th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Business Systems (CSBS)',
+      },
+      {
+        venue_name: '3609 – DBMS / DIP / MAD Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 6th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Business Systems (CSBS)',
+      },
+      {
+        venue_name: '3610 – Integrated Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 6th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Business Systems (CSBS)',
+      },
+      // 7th Floor
+      {
+        venue_name: '3707 – Computer Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '3rd Block, 7th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      {
+        venue_name: '3708 – Research Lab',
+        venue_type: 'LAB',
+        capacity: 30,
+        location: '3rd Block, 7th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+
+      // 3. LAB — 2nd Block (9)
+      // 1st Floor
+      {
+        venue_name: '2103 – Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '2nd Block, 1st Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Electronics & Communication',
+      },
+      {
+        venue_name: '2104 – Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '2nd Block, 1st Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Electronics & Communication',
+      },
+      // 2nd Floor
+      {
+        venue_name: '2202 – CN / Project Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '2nd Block, 2nd Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      {
+        venue_name: '2203 – IoT / Computational Analysis Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '2nd Block, 2nd Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      {
+        venue_name: '2205 – Research Lab',
+        venue_type: 'LAB',
+        capacity: 30,
+        location: '2nd Block, 2nd Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+      // 3rd Floor
+      {
+        venue_name: '2306/2307 – Physics Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '2nd Block, 3rd Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Basic Sciences & Humanities',
+      },
+      // 4th Floor
+      {
+        venue_name: '2402 – Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '2nd Block, 4th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Electronics & Communication',
+      },
+      {
+        venue_name: '2403 – Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '2nd Block, 4th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Electronics & Communication',
+      },
+      {
+        venue_name: '2404 – DPD / COA / Programming & App Dev Lab',
+        venue_type: 'LAB',
+        capacity: 60,
+        location: '2nd Block, 4th Floor',
+        availability_status: 'AVAILABLE',
+        managed_by: 'Computer Science & Engineering',
+      },
+
+      // 4. CLASSROOM — 3rd Block (34)
+      ...buildClassroomDefs(
+        ['3101', '3102', '3103', '3104', '3105', '3113'],
+        '3rd Block, 1st Floor',
+        'Basic Sciences & Humanities',
+        { '3103': { name: 'Room 3103 (Lecture Hall)', capacity: 70 } }
+      ),
+      ...buildClassroomDefs(
+        ['3201', '3202', '3203', '3204', '3205'],
+        '3rd Block, 2nd Floor',
+        'Basic Sciences & Humanities'
+      ),
+      ...buildClassroomDefs(
+        ['3301', '3302', '3303', '3304', '3305'],
+        '3rd Block, 3rd Floor',
+        'Mechanical / General Engineering'
+      ),
+      ...buildClassroomDefs(
+        ['3402', '3403', '3404', '3405'],
+        '3rd Block, 4th Floor',
+        'Electronics & Communication'
+      ),
+      ...buildClassroomDefs(
+        ['3503', '3504', '3505', '3506', '3507'],
+        '3rd Block, 5th Floor',
+        'Computer Science & Engineering'
+      ),
+      ...buildClassroomDefs(
+        ['3601', '3602', '3603', '3605', '3606'],
+        '3rd Block, 6th Floor',
+        'Computer Science & Business Systems (CSBS)'
+      ),
+      ...buildClassroomDefs(
+        ['3701', '3703', '3704', '3705'],
+        '3rd Block, 7th Floor',
+        'Computer Science & Engineering',
+        { '3701': { name: 'Room 3701 (Tutorial Room)', capacity: 35 } }
+      ),
+
+      // 4. CLASSROOM — 2nd Block (9)
+      ...buildClassroomDefs(
+        ['2204', '2206', '2207'],
+        '2nd Block, 2nd Floor',
+        'Computer Science & Engineering'
+      ),
+      ...buildClassroomDefs(
+        ['2303', '2304', '2305'],
+        '2nd Block, 3rd Floor',
+        'Basic Sciences & Humanities'
+      ),
+      ...buildClassroomDefs(
+        ['2405', '2406', '2407'],
+        '2nd Block, 4th Floor',
+        'Electronics & Communication'
+      ),
     ];
 
     const venueIds = {};
@@ -219,7 +600,7 @@ async function seed() {
       priorityIds[p.level] = rows[0].priority_id;
     }
 
-    // 5. Events (no unique constraint on event_name, so lookup first for idempotency)
+    // 5. Events
     const eventDefs = [
       {
         event_name: 'Mid-Semester Algorithms Exam',
@@ -251,6 +632,30 @@ async function seed() {
         description: 'Routine weekly problem-solving session for club members.',
         priority_level: 4,
       },
+      {
+        event_name: 'DBMS Mini-Project Viva',
+        event_type: 'EXAM',
+        description: 'End-semester DBMS mini-project evaluation for CSBS.',
+        priority_level: 1,
+      },
+      {
+        event_name: 'Cloud Native Architecture Workshop',
+        event_type: 'WORKSHOP',
+        description: 'Departmental hands-on lab on Docker and Kubernetes.',
+        priority_level: 2,
+      },
+      {
+        event_name: 'NUCLEUS Tech Talk: Open Source',
+        event_type: 'SEMINAR',
+        description: 'Student club session on open-source contributions and Git.',
+        priority_level: 3,
+      },
+      {
+        event_name: 'Embedded IoT Hands-on Session',
+        event_type: 'WORKSHOP',
+        description: 'ECE departmental practical session on ESP32 and MQTT.',
+        priority_level: 2,
+      },
     ];
 
     const eventIds = {};
@@ -278,19 +683,19 @@ async function seed() {
     const bookingDefs = [
       {
         userEmail: 'faculty.cse@slotsync.edu',
-        venueName: 'LH-101 Smart Classroom',
+        venueName: 'Spoorthi Hall',
         eventName: 'Mid-Semester Algorithms Exam',
         daysAhead: 3,
         startHour: 9,
         endHour: 12,
         attendees: 70,
         action: 'APPROVE',
-        adminEmail: 'cse.hod@slotsync.edu',
-        remarks: 'Exam slot approved by CSE HOD.',
+        adminEmail: 'admin@slotsync.edu',
+        remarks: 'Exam slot approved by Central Administration.',
       },
       {
         userEmail: 'coding.club@slotsync.edu',
-        venueName: 'Main Auditorium',
+        venueName: 'Kalam Auditorium',
         eventName: 'Weekly Competitive Programming Meetup',
         daysAhead: 5,
         startHour: 14,
@@ -303,7 +708,7 @@ async function seed() {
       {
         // Overlapping higher-priority request (>48h out) -> PENDING preemption candidate
         userEmail: 'faculty.cse@slotsync.edu',
-        venueName: 'Main Auditorium',
+        venueName: 'Kalam Auditorium',
         eventName: 'Departmental AI Symposium',
         daysAhead: 5,
         startHour: 15,
@@ -313,35 +718,81 @@ async function seed() {
       },
       {
         userEmail: 'coding.club@slotsync.edu',
-        venueName: 'Central Seminar Hall',
+        venueName: 'Prerana Hall (3012)',
         eventName: 'Annual Hackathon Kickoff',
         daysAhead: 6,
         startHour: 10,
         endHour: 13,
-        attendees: 100,
+        attendees: 90,
         action: 'NONE',
       },
       {
         userEmail: 'robotics.club@slotsync.edu',
-        venueName: 'CSE Innovation Lab',
+        venueName: '3609 – DBMS / DIP / MAD Lab',
         eventName: 'Robotics Autonomous Bot Demo',
         daysAhead: 4,
         startHour: 15,
         endHour: 17,
         attendees: 40,
         action: 'REJECT',
-        adminEmail: 'cse.hod@slotsync.edu',
-        remarks: 'CSE Innovation Lab reserved for department lab evaluations.',
+        adminEmail: 'admin@slotsync.edu',
+        remarks: 'ICBS Lab 3609 reserved for department lab evaluations.',
       },
       {
         userEmail: 'coding.club@slotsync.edu',
-        venueName: 'Central Seminar Hall',
+        venueName: 'Spoorthi Hall',
         eventName: 'Weekly Competitive Programming Meetup',
         daysAhead: 7,
         startHour: 16,
         endHour: 18,
         attendees: 50,
         action: 'CANCEL',
+      },
+      {
+        userEmail: 'faculty.csbs@slotsync.edu',
+        venueName: '3517 – DBMS / Cloud Lab',
+        eventName: 'DBMS Mini-Project Viva',
+        daysAhead: 2,
+        startHour: 10,
+        endHour: 13,
+        attendees: 55,
+        action: 'APPROVE',
+        adminEmail: 'cse.hod@slotsync.edu',
+        remarks: 'DBMS lab viva approved by CSE HOD.',
+      },
+      {
+        userEmail: 'faculty.csbs@slotsync.edu',
+        venueName: '3608 – AI / OOP (Java) / ML Lab',
+        eventName: 'Cloud Native Architecture Workshop',
+        daysAhead: 4,
+        startHour: 10,
+        endHour: 12,
+        attendees: 50,
+        action: 'APPROVE',
+        adminEmail: 'admin@slotsync.edu',
+        remarks: 'Approved for CSBS workshop.',
+      },
+      {
+        userEmail: 'nucleus.club@slotsync.edu',
+        venueName: 'Fr. Fred Hall',
+        eventName: 'NUCLEUS Tech Talk: Open Source',
+        daysAhead: 3,
+        startHour: 14,
+        endHour: 16,
+        attendees: 45,
+        action: 'NONE',
+      },
+      {
+        userEmail: 'faculty.ece@slotsync.edu',
+        venueName: '2202 – CN / Project Lab',
+        eventName: 'Embedded IoT Hands-on Session',
+        daysAhead: 5,
+        startHour: 11,
+        endHour: 13,
+        attendees: 50,
+        action: 'APPROVE',
+        adminEmail: 'admin@slotsync.edu',
+        remarks: 'Approved by Central Administration.',
       },
     ];
 
@@ -413,6 +864,11 @@ async function seed() {
     console.log(
       `Seed completed successfully. Departments: ${deptDefs.length}, Users: ${userDefs.length}, Venues: ${venueDefs.length}, Priorities: ${priorityDefs.length}, Events: ${eventDefs.length}, Bookings created: ${createdBookings}, skipped (already present): ${skippedBookings}.`
     );
+    console.log('\nDemo Login Credentials (password for all: ' + DEFAULT_PASSWORD + '):');
+    console.log('  Admin   : admin@slotsync.edu / ' + DEFAULT_PASSWORD);
+    console.log('  Faculty : faculty.cse@slotsync.edu / ' + DEFAULT_PASSWORD);
+    console.log('  Club    : coding.club@slotsync.edu / ' + DEFAULT_PASSWORD);
+    console.log('  Club    : nucleus.club@slotsync.edu / ' + DEFAULT_PASSWORD);
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Seed failed, transaction rolled back:', err);

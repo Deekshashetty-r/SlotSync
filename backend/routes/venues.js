@@ -79,6 +79,19 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 /**
+ * GET /api/venues/availability
+ * Reads live venue availability from the v_live_availability SQL view.
+ */
+router.get('/availability', authenticateToken, async (req, res) => {
+  try {
+    const { rows } = await pool.query('SELECT * FROM v_live_availability');
+    return res.status(200).json({ availability: rows });
+  } catch (err) {
+    return handlePgError(err, res, 'Failed to fetch live venue availability.');
+  }
+});
+
+/**
  * GET /api/venues/:id/alternatives
  * Calls get_alternatives(p_venue_id, p_start_ts, p_end_ts, p_expected_attendees).
  */
@@ -220,10 +233,10 @@ router.post('/', authenticateToken, requireRole('ADMIN'), async (req, res) => {
 });
 
 /**
- * PATCH /api/venues/:id
+ * Shared handler for PATCH /api/venues/:id and PUT /api/venues/:id.
  * Updates venue attributes or availability_status (ADMIN only; scoped by managing dept).
  */
-router.patch('/:id', authenticateToken, requireRole('ADMIN'), async (req, res) => {
+async function updateVenueHandler(req, res) {
   const venueId = parsePositiveInt(req.params.id);
   if (!venueId) {
     return res.status(400).json({ error: 'Invalid venue id.' });
@@ -317,6 +330,50 @@ router.patch('/:id', authenticateToken, requireRole('ADMIN'), async (req, res) =
     return res.status(200).json({ venue: rows[0] });
   } catch (err) {
     return handlePgError(err, res, 'Failed to update venue.');
+  }
+}
+
+router.patch('/:id', authenticateToken, requireRole('ADMIN'), updateVenueHandler);
+router.put('/:id', authenticateToken, requireRole('ADMIN'), updateVenueHandler);
+
+/**
+ * PATCH /api/venues/:id/maintenance
+ * Toggles or sets a venue's availability_status (AVAILABLE / UNDER_MAINTENANCE).
+ */
+router.patch('/:id/maintenance', authenticateToken, requireRole('ADMIN'), async (req, res) => {
+  const venueId = parsePositiveInt(req.params.id);
+  if (!venueId) {
+    return res.status(400).json({ error: 'Invalid venue id.' });
+  }
+
+  const { availability_status } = req.body || {};
+  if (!AVAILABILITY_STATUSES.includes(availability_status)) {
+    return res.status(400).json({
+      error: `Invalid availability_status. Allowed: ${AVAILABILITY_STATUSES.join(', ')}.`,
+    });
+  }
+
+  try {
+    const existingRes = await pool.query(
+      'SELECT venue_id, managed_by_dept_id FROM venue WHERE venue_id = $1',
+      [venueId]
+    );
+    if (existingRes.rows.length === 0) {
+      return res.status(404).json({ error: 'Venue not found.' });
+    }
+    if (!req.user.is_super_admin && existingRes.rows[0].managed_by_dept_id !== req.user.dept_id) {
+      return res.status(403).json({
+        error: 'Forbidden: you can only update venues managed by your department.',
+      });
+    }
+
+    const { rows } = await pool.query(
+      'UPDATE venue SET availability_status = $1 WHERE venue_id = $2 RETURNING *',
+      [availability_status, venueId]
+    );
+    return res.status(200).json({ venue: rows[0] });
+  } catch (err) {
+    return handlePgError(err, res, 'Failed to update venue maintenance status.');
   }
 });
 
