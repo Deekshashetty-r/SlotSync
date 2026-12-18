@@ -38,8 +38,8 @@ export default function AuditLogViewer() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Audit Log Viewer</h1>
         <p className="text-sm text-slate-500">
-          Automatically populated by PostgreSQL database triggers on <code>booking</code>,{' '}
-          <code>approval</code>, and <code>venue</code> mutations.
+          Automatically populated by PostgreSQL database triggers on <code>booking</code> and{' '}
+          <code>approval</code> mutations.
         </p>
       </div>
 
@@ -60,7 +60,6 @@ export default function AuditLogViewer() {
           <option value="ALL">All Tables (Entities)</option>
           <option value="booking">booking</option>
           <option value="approval">approval</option>
-          <option value="venue">venue</option>
         </select>
         <input
           type="date"
