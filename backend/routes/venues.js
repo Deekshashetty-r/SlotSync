@@ -10,10 +10,20 @@ const AVAILABILITY_STATUSES = ['AVAILABLE', 'UNDER_MAINTENANCE'];
 
 /**
  * GET /api/venues
- * Lists venues with optional filters: venue_type, availability_status, min_capacity, managed_by_dept_id.
+ * Lists venues with optional filters: venue_type, availability_status, min_capacity,
+ * managed_by_dept_id, plus optional date (YYYY-MM-DD), start_time (HH:MM), end_time (HH:MM)
+ * for IST date/slot availability checks.
  */
 router.get('/', authenticateToken, async (req, res) => {
-  const { venue_type, availability_status, min_capacity, managed_by_dept_id } = req.query;
+  const {
+    venue_type,
+    availability_status,
+    min_capacity,
+    managed_by_dept_id,
+    date,
+    start_time,
+    end_time,
+  } = req.query;
   const conditions = [];
   const params = [];
 
@@ -53,6 +63,43 @@ router.get('/', authenticateToken, async (req, res) => {
     conditions.push(`v.managed_by_dept_id = $${params.length}`);
   }
 
+  const trimmedDate = typeof date === 'string' ? date.trim() : '';
+  const trimmedStart = typeof start_time === 'string' ? start_time.trim() : '';
+  const trimmedEnd = typeof end_time === 'string' ? end_time.trim() : '';
+
+  if ((trimmedStart || trimmedEnd) && !trimmedDate) {
+    return res.status(400).json({ error: 'date (YYYY-MM-DD) is required when filtering by time.' });
+  }
+
+  let dayStartTs = null;
+  let slotStartMs = null;
+  let slotEndMs = null;
+
+  if (trimmedDate) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmedDate) || Number.isNaN(Date.parse(`${trimmedDate}T00:00:00+05:30`))) {
+      return res.status(400).json({ error: 'date must be a valid YYYY-MM-DD string.' });
+    }
+    dayStartTs = `${trimmedDate}T00:00:00+05:30`;
+
+    if (trimmedStart && !/^\d{2}:\d{2}(:\d{2})?$/.test(trimmedStart)) {
+      return res.status(400).json({ error: 'start_time must be in HH:MM format.' });
+    }
+    if (trimmedEnd && !/^\d{2}:\d{2}(:\d{2})?$/.test(trimmedEnd)) {
+      return res.status(400).json({ error: 'end_time must be in HH:MM format.' });
+    }
+
+    if (trimmedStart && trimmedEnd) {
+      const startNormalized = trimmedStart.length === 5 ? `${trimmedStart}:00` : trimmedStart;
+      const endNormalized = trimmedEnd.length === 5 ? `${trimmedEnd}:00` : trimmedEnd;
+      slotStartMs = Date.parse(`${trimmedDate}T${startNormalized}+05:30`);
+      slotEndMs = Date.parse(`${trimmedDate}T${endNormalized}+05:30`);
+
+      if (Number.isNaN(slotStartMs) || Number.isNaN(slotEndMs) || slotEndMs <= slotStartMs) {
+        return res.status(400).json({ error: 'end_time must be after start_time.' });
+      }
+    }
+  }
+
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
   try {
@@ -72,7 +119,60 @@ router.get('/', authenticateToken, async (req, res) => {
        ORDER BY v.venue_id ASC`,
       params
     );
-    return res.status(200).json({ venues: rows });
+
+    if (!dayStartTs) {
+      return res.status(200).json({ venues: rows });
+    }
+
+    const bookingsRes = await pool.query(
+      `SELECT b.venue_id,
+              b.start_ts,
+              b.end_ts,
+              e.event_name
+       FROM booking b
+       JOIN event e ON b.event_id = e.event_id
+       WHERE b.status = 'APPROVED'
+         AND tstzrange(b.start_ts, b.end_ts, '[)')
+             && tstzrange($1::timestamptz, $1::timestamptz + INTERVAL '1 day', '[)')
+       ORDER BY b.venue_id ASC, b.start_ts ASC`,
+      [dayStartTs]
+    );
+
+    const bookedSlotsMap = new Map();
+    for (const slot of bookingsRes.rows) {
+      if (!bookedSlotsMap.has(slot.venue_id)) {
+        bookedSlotsMap.set(slot.venue_id, []);
+      }
+      bookedSlotsMap.get(slot.venue_id).push({
+        start_ts: slot.start_ts,
+        end_ts: slot.end_ts,
+        event_name: slot.event_name,
+      });
+    }
+
+    const enrichedVenues = rows.map((v) => {
+      const bookedSlots = bookedSlotsMap.get(v.venue_id) || [];
+      let dateAvailability;
+
+      if (v.availability_status === 'UNDER_MAINTENANCE') {
+        dateAvailability = 'UNDER_MAINTENANCE';
+      } else if (slotStartMs !== null && slotEndMs !== null) {
+        const hasOverlap = bookedSlots.some(
+          (s) => Date.parse(s.start_ts) < slotEndMs && Date.parse(s.end_ts) > slotStartMs
+        );
+        dateAvailability = hasOverlap ? 'BOOKED' : 'AVAILABLE';
+      } else {
+        dateAvailability = bookedSlots.length === 0 ? 'AVAILABLE' : 'PARTIALLY_BOOKED';
+      }
+
+      return {
+        ...v,
+        booked_slots: bookedSlots,
+        date_availability: dateAvailability,
+      };
+    });
+
+    return res.status(200).json({ venues: enrichedVenues });
   } catch (err) {
     return handlePgError(err, res, 'Failed to fetch venues.');
   }

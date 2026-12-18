@@ -19,6 +19,22 @@ function getDefaultDateIst() {
 export default function BookingFormPage({ bookings = [], onBookingCreated }) {
   const [searchParams] = useSearchParams();
   const initialVenueParam = searchParams.get('venueId');
+  const initialDateParam = searchParams.get('date');
+  const initialStartParam = searchParams.get('startTime');
+  const initialEndParam = searchParams.get('endTime');
+
+  const validInitialDate =
+    initialDateParam && /^\d{4}-\d{2}-\d{2}$/.test(initialDateParam)
+      ? initialDateParam
+      : getDefaultDateIst();
+  const validInitialStart =
+    initialStartParam && /^\d{2}:\d{2}$/.test(initialStartParam)
+      ? initialStartParam
+      : '10:00';
+  const validInitialEnd =
+    initialEndParam && /^\d{2}:\d{2}$/.test(initialEndParam)
+      ? initialEndParam
+      : '12:00';
 
   const [venues, setVenues] = useState([]);
   const [priorities, setPriorities] = useState([]);
@@ -26,9 +42,9 @@ export default function BookingFormPage({ bookings = [], onBookingCreated }) {
   const [eventName, setEventName] = useState('');
   const [eventType, setEventType] = useState('WORKSHOP');
   const [priorityId, setPriorityId] = useState('');
-  const [bookingDate, setBookingDate] = useState(getDefaultDateIst);
-  const [startTime, setStartTime] = useState('10:00');
-  const [endTime, setEndTime] = useState('12:00');
+  const [bookingDate, setBookingDate] = useState(validInitialDate);
+  const [startTime, setStartTime] = useState(validInitialStart);
+  const [endTime, setEndTime] = useState(validInitialEnd);
   const [attendees, setAttendees] = useState(50);
   const [loadingInit, setLoadingInit] = useState(true);
   const [submitting, setSubmitting] = useState(false);

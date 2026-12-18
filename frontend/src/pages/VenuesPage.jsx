@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, MapPin, Users, ArrowRight, Plus, RotateCcw, Building2, Layers } from 'lucide-react';
+import {
+  Search,
+  MapPin,
+  Users,
+  ArrowRight,
+  Plus,
+  RotateCcw,
+  Building2,
+  Layers,
+  Clock,
+  Calendar,
+  X,
+} from 'lucide-react';
 import { api } from '../services/api';
 
 const VENUE_TYPE_LABELS = {
@@ -10,22 +22,60 @@ const VENUE_TYPE_LABELS = {
   CLASSROOM: 'Classroom',
 };
 
+function formatSlotTime(ts) {
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return ts;
+  return d.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone: 'Asia/Kolkata',
+  });
+}
+
+function buildBookingUrl(venueId, date, startTime, endTime) {
+  const params = new URLSearchParams({ venueId: String(venueId) });
+  if (date) params.set('date', date);
+  if (date && startTime) params.set('startTime', startTime);
+  if (date && endTime) params.set('endTime', endTime);
+  return `/book?${params.toString()}`;
+}
+
 export default function VenuesPage() {
   const [search, setSearch] = useState('');
   const [blockFilter, setBlockFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [minCapacity, setMinCapacity] = useState('');
+  const [selectedDate, setSelectedDate] = useState('');
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [venues, setVenues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const hasBothTimes = Boolean(selectedDate && startTime && endTime);
+  const invalidTimeRange = hasBothTimes && endTime <= startTime;
+
   useEffect(() => {
     let cancelled = false;
+
+    const filters = {};
+    if (selectedDate) {
+      filters.date = selectedDate;
+      if (hasBothTimes && !invalidTimeRange) {
+        filters.start_time = startTime;
+        filters.end_time = endTime;
+      }
+    }
+
     api
-      .getVenues()
+      .getVenues(filters)
       .then((data) => {
-        if (!cancelled) setVenues(data.venues || []);
+        if (!cancelled) {
+          setVenues(data.venues || []);
+          setError('');
+        }
       })
       .catch((err) => {
         if (!cancelled) setError(err.message || 'Failed to load venues');
@@ -33,10 +83,11 @@ export default function VenuesPage() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [selectedDate, startTime, endTime, hasBothTimes, invalidTimeRange]);
 
   const query = search.trim().toLowerCase();
 
@@ -49,21 +100,49 @@ export default function VenuesPage() {
     const matchBlock =
       blockFilter === 'ALL' || v.location.toLowerCase().includes(blockFilter.toLowerCase());
     const matchType = typeFilter === 'ALL' || v.venue_type === typeFilter;
-    const matchStatus = statusFilter === 'ALL' || v.availability_status === statusFilter;
+
+    let matchStatus = true;
+    if (statusFilter !== 'ALL') {
+      if (selectedDate) {
+        const eff = v.date_availability || v.availability_status;
+        if (statusFilter === 'BOOKED') {
+          matchStatus = eff === 'BOOKED' || eff === 'PARTIALLY_BOOKED';
+        } else {
+          matchStatus = eff === statusFilter;
+        }
+      } else {
+        if (statusFilter === 'BOOKED') {
+          matchStatus = false;
+        } else {
+          matchStatus = v.availability_status === statusFilter;
+        }
+      }
+    }
+
     const matchCap = v.capacity >= Number(minCapacity || 0);
     return matchSearch && matchBlock && matchType && matchStatus && matchCap;
   });
 
-  const availableCount = venues.filter(
-    (v) => v.availability_status === 'AVAILABLE'
-  ).length;
+  const availableCount = selectedDate
+    ? venues.filter((v) => v.date_availability === 'AVAILABLE').length
+    : venues.filter((v) => v.availability_status === 'AVAILABLE').length;
 
   const hasActiveFilters =
     search !== '' ||
     blockFilter !== 'ALL' ||
     typeFilter !== 'ALL' ||
     statusFilter !== 'ALL' ||
-    minCapacity !== '';
+    minCapacity !== '' ||
+    selectedDate !== '';
+
+  const clearDateFilter = () => {
+    setSelectedDate('');
+    setStartTime('');
+    setEndTime('');
+    if (statusFilter === 'BOOKED') {
+      setStatusFilter('ALL');
+    }
+  };
 
   const resetFilters = () => {
     setSearch('');
@@ -71,7 +150,19 @@ export default function VenuesPage() {
     setTypeFilter('ALL');
     setStatusFilter('ALL');
     setMinCapacity('');
+    setSelectedDate('');
+    setStartTime('');
+    setEndTime('');
   };
+
+  const slotStartMs =
+    hasBothTimes && !invalidTimeRange
+      ? Date.parse(`${selectedDate}T${startTime}:00+05:30`)
+      : null;
+  const slotEndMs =
+    hasBothTimes && !invalidTimeRange
+      ? Date.parse(`${selectedDate}T${endTime}:00+05:30`)
+      : null;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
@@ -84,7 +175,7 @@ export default function VenuesPage() {
             </h1>
             {!loading && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-white/[0.05] text-slate-300 border border-white/[0.08] tabular-nums">
-                {availableCount} of {venues.length} available
+                {availableCount} of {venues.length} {selectedDate ? 'free' : 'available'}
               </span>
             )}
           </div>
@@ -109,7 +200,7 @@ export default function VenuesPage() {
       )}
 
       {/* Filter Bar */}
-      <div className="rounded-xl bg-[#11141d] border border-white/[0.08] p-4 mb-6">
+      <div className="rounded-xl bg-[#11141d] border border-white/[0.08] p-4 mb-6 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
           <div className="lg:col-span-4">
             <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
@@ -171,6 +262,7 @@ export default function VenuesPage() {
             >
               <option value="ALL">All Statuses</option>
               <option value="AVAILABLE">Available</option>
+              <option value="BOOKED">Booked</option>
               <option value="UNDER_MAINTENANCE">Under Maintenance</option>
             </select>
           </div>
@@ -190,10 +282,87 @@ export default function VenuesPage() {
           </div>
         </div>
 
+        {/* Date & Optional Time Slot Row */}
+        <div className="pt-3 border-t border-white/[0.06] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+          <div className="lg:col-span-4">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Check Date (IST)
+            </label>
+            <div className="relative">
+              <Calendar className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSelectedDate(val);
+                  if (!val) {
+                    setStartTime('');
+                    setEndTime('');
+                    if (statusFilter === 'BOOKED') setStatusFilter('ALL');
+                  }
+                }}
+                className="w-full rounded-lg border border-white/[0.1] bg-[#0b0d13] pl-9 pr-3 py-2 text-sm text-slate-100 tabular-nums outline-none focus:border-indigo-400/80 focus:ring-3 focus:ring-indigo-500/15 transition-all"
+              />
+            </div>
+          </div>
+
+          <div className="lg:col-span-3">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              Start Time (Optional)
+            </label>
+            <input
+              type="time"
+              disabled={!selectedDate}
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              className="w-full rounded-lg border border-white/[0.1] bg-[#0b0d13] px-3 py-2 text-sm text-slate-100 tabular-nums outline-none focus:border-indigo-400/80 focus:ring-3 focus:ring-indigo-500/15 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            />
+          </div>
+
+          <div className="lg:col-span-3">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              End Time (Optional)
+            </label>
+            <input
+              type="time"
+              disabled={!selectedDate}
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+              className="w-full rounded-lg border border-white/[0.1] bg-[#0b0d13] px-3 py-2 text-sm text-slate-100 tabular-nums outline-none focus:border-indigo-400/80 focus:ring-3 focus:ring-indigo-500/15 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            />
+          </div>
+
+          <div className="lg:col-span-2 flex items-center">
+            {selectedDate ? (
+              <button
+                type="button"
+                onClick={clearDateFilter}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] text-slate-200 transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Clear date</span>
+              </button>
+            ) : (
+              <span className="text-[11px] text-slate-500">
+                Pick a date to check live slots
+              </span>
+            )}
+          </div>
+        </div>
+
+        {invalidTimeRange && (
+          <p className="text-xs text-amber-300">
+            End time must be after start time to check an exact slot window (showing full-day availability).
+          </p>
+        )}
+
         {!loading && (
-          <div className="mt-3 pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs text-slate-400">
+          <div className="pt-3 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
             <span className="tabular-nums">
               Showing {filtered.length} of {venues.length} venues
+              {selectedDate && ` • ${selectedDate}`}
+              {hasBothTimes && !invalidTimeRange && ` (${startTime}–${endTime} IST)`}
             </span>
             {hasActiveFilters && (
               <button
@@ -221,7 +390,7 @@ export default function VenuesPage() {
           </div>
           <p className="text-sm font-semibold text-white">No venues match your filters</p>
           <p className="text-xs text-slate-400 mt-1">
-            Try lowering the minimum capacity or clearing your active filters.
+            Try adjusting the date, capacity, or clearing your active filters.
           </p>
           <button
             type="button"
@@ -235,7 +404,41 @@ export default function VenuesPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filtered.map((v) => {
-            const isAvailable = v.availability_status === 'AVAILABLE';
+            const isMaintenance = v.availability_status === 'UNDER_MAINTENANCE';
+            const dateAvail = v.date_availability;
+            const bookedSlots = v.booked_slots || [];
+
+            let badgePill =
+              'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25';
+            let badgeDot = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+            let badgeLabel = 'Available';
+
+            if (isMaintenance || dateAvail === 'UNDER_MAINTENANCE') {
+              badgePill =
+                'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/25';
+              badgeDot = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+              badgeLabel = 'Maintenance';
+            } else if (selectedDate && dateAvail === 'BOOKED') {
+              badgePill =
+                'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/25';
+              badgeDot = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+              badgeLabel = 'Booked for slot';
+            } else if (selectedDate && dateAvail === 'PARTIALLY_BOOKED') {
+              badgePill =
+                'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/25';
+              badgeDot = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+              badgeLabel = `Booked · ${bookedSlots.length} slot${bookedSlots.length > 1 ? 's' : ''}`;
+            } else if (selectedDate && dateAvail === 'AVAILABLE') {
+              badgeLabel = hasBothTimes && !invalidTimeRange ? 'Free for slot' : 'Free all day';
+            }
+
+            const displaySlots =
+              dateAvail === 'BOOKED' && slotStartMs !== null && slotEndMs !== null
+                ? bookedSlots.filter(
+                    (s) => Date.parse(s.start_ts) < slotEndMs && Date.parse(s.end_ts) > slotStartMs
+                  )
+                : bookedSlots;
+
             return (
               <div
                 key={v.venue_id}
@@ -247,19 +450,9 @@ export default function VenuesPage() {
                       {VENUE_TYPE_LABELS[v.venue_type] || v.venue_type}
                     </span>
 
-                    <span
-                      className={
-                        isAvailable
-                          ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25'
-                          : 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/25'
-                      }
-                    >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          isAvailable ? 'bg-emerald-400' : 'bg-rose-400'
-                        }`}
-                      />
-                      {isAvailable ? 'Available' : 'Maintenance'}
+                    <span className={badgePill}>
+                      <span className={badgeDot} />
+                      {badgeLabel}
                     </span>
                   </div>
 
@@ -283,12 +476,40 @@ export default function VenuesPage() {
                       </div>
                     )}
                   </div>
+
+                  {selectedDate && !isMaintenance && displaySlots.length > 0 && (
+                    <div
+                      className={`mt-3.5 rounded-lg border px-3 py-2 text-xs space-y-1 ${
+                        dateAvail === 'BOOKED'
+                          ? 'bg-rose-500/[0.06] border-rose-500/20 text-rose-200'
+                          : 'bg-amber-500/[0.06] border-amber-500/20 text-amber-200'
+                      }`}
+                    >
+                      <p className="font-semibold text-[11px] uppercase tracking-wider flex items-center gap-1.5">
+                        <Clock className="w-3 h-3" />
+                        <span>
+                          {dateAvail === 'BOOKED' ? 'Conflicting Booking' : 'Booked Slots'}
+                        </span>
+                      </p>
+                      {displaySlots.map((slot, idx) => (
+                        <div key={idx} className="truncate tabular-nums text-[11px] opacity-90">
+                          {formatSlotTime(slot.start_ts)} – {formatSlotTime(slot.end_ts)} •{' '}
+                          {slot.event_name}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-5 pt-3.5 border-t border-white/[0.06]">
-                  {isAvailable ? (
+                  {!isMaintenance ? (
                     <Link
-                      to={`/book?venueId=${v.venue_id}`}
+                      to={buildBookingUrl(
+                        v.venue_id,
+                        selectedDate,
+                        !invalidTimeRange ? startTime : '',
+                        !invalidTimeRange ? endTime : ''
+                      )}
                       className="inline-flex items-center justify-between w-full text-xs font-medium text-indigo-400 hover:text-indigo-300 transition-colors"
                     >
                       <span>Request booking for this venue</span>

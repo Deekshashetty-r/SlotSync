@@ -38,7 +38,14 @@ export const api = {
 
   getDepartments: () => apiRequest('/users/departments'),
 
-  getVenues: () => apiRequest('/venues'),
+  getVenues: (filters = {}) => {
+    const params = new URLSearchParams();
+    if (filters.date) params.set('date', filters.date);
+    if (filters.start_time) params.set('start_time', filters.start_time);
+    if (filters.end_time) params.set('end_time', filters.end_time);
+    const qs = params.toString();
+    return apiRequest(qs ? `/venues?${qs}` : '/venues');
+  },
 
   getVenueAlternatives: (venueId, startTs, endTs, attendees) => {
     const params = new URLSearchParams({
