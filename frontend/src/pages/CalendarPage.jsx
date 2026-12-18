@@ -11,10 +11,10 @@ import '@fullcalendar/react/themes/classic/palette.css';
 import { Plus, X, Clock, MapPin, Users } from 'lucide-react';
 import { api } from '../services/api';
 
-export default function CalendarPage({ bookings: initialBookings = [] }) {
-  const [bookings, setBookings] = useState(initialBookings);
+export default function CalendarPage() {
+  const [bookingResult, setBookingResult] = useState({ venueId: null, bookings: [] });
   const [venues, setVenues] = useState([]);
-  const [venueFilter, setVenueFilter] = useState('ALL');
+  const [venueFilter, setVenueFilter] = useState('');
   const [selectedBooking, setSelectedBooking] = useState(null);
   const [error, setError] = useState('');
   const [initialDate] = useState(() =>
@@ -23,11 +23,16 @@ export default function CalendarPage({ bookings: initialBookings = [] }) {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.getBookings(false), api.getVenues()])
-      .then(([bookingsRes, venuesRes]) => {
+    api
+      .getVenues()
+      .then((venuesRes) => {
         if (cancelled) return;
-        setBookings(bookingsRes.bookings || []);
-        setVenues(venuesRes.venues || []);
+        const loadedVenues = venuesRes.venues || [];
+        setVenues(loadedVenues);
+        const defaultVenue =
+          loadedVenues.find((venue) => ['CLASSROOM', 'LAB'].includes(venue.venue_type)) ||
+          loadedVenues[0];
+        if (defaultVenue) setVenueFilter(String(defaultVenue.venue_id));
       })
       .catch((err) => {
         if (!cancelled) setError(err.message || 'Failed to load calendar data.');
@@ -37,11 +42,35 @@ export default function CalendarPage({ bookings: initialBookings = [] }) {
     };
   }, []);
 
-  const displayBookings = bookings.length > 0 ? bookings : initialBookings;
+  useEffect(() => {
+    if (!venueFilter) {
+      return undefined;
+    }
 
-  const activeBookings = displayBookings.filter((b) => {
+    let cancelled = false;
+    api
+      .getBookings(false, { venue_id: Number(venueFilter) })
+      .then((bookingsRes) => {
+        if (!cancelled) {
+          setBookingResult({
+            venueId: Number(venueFilter),
+            bookings: bookingsRes.bookings || [],
+          });
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err.message || 'Failed to load calendar bookings.');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [venueFilter]);
+
+  const bookings =
+    bookingResult.venueId === Number(venueFilter) ? bookingResult.bookings : [];
+  const activeBookings = bookings.filter((b) => {
     if (b.status !== 'APPROVED' && b.status !== 'PENDING') return false;
-    if (venueFilter !== 'ALL' && b.venue_id !== Number(venueFilter)) return false;
     return true;
   });
 
@@ -83,11 +112,17 @@ export default function CalendarPage({ bookings: initialBookings = [] }) {
         <div className="flex flex-wrap items-center gap-3">
           <select
             value={venueFilter}
-            onChange={(e) => setVenueFilter(e.target.value)}
+            onChange={(e) => {
+              setVenueFilter(e.target.value);
+              setSelectedBooking(null);
+              setError('');
+            }}
             aria-label="Filter calendar by venue"
             className="rounded-lg border border-white/[0.1] bg-[#11141d] px-3 py-1.5 text-xs font-medium text-slate-200 outline-none focus:border-indigo-400/80 focus:ring-3 focus:ring-indigo-500/15"
           >
-            <option value="ALL">All Venues</option>
+            <option value="" disabled>
+              Select a venue
+            </option>
             {venues.map((v) => (
               <option key={v.venue_id} value={v.venue_id}>
                 {v.venue_name}
@@ -172,6 +207,7 @@ export default function CalendarPage({ bookings: initialBookings = [] }) {
       <div className="slotsync-calendar rounded-xl bg-[#11141d] border border-white/[0.08] p-4 sm:p-5">
         <FullCalendar
           plugins={[classicThemePlugin, dayGridPlugin, timeGridPlugin, interactionPlugin]}
+          timeZone="Asia/Kolkata"
           initialView="timeGridWeek"
           initialDate={initialDate}
           headerToolbar={{

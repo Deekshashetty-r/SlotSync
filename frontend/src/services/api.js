@@ -58,8 +58,14 @@ export const api = {
 
   getPriorities: () => apiRequest('/events/priorities'),
 
-  getBookings: (mine = false) =>
-    apiRequest(mine ? '/bookings?mine=true' : '/bookings'),
+  getBookings: (mine = false, filters = {}) => {
+    const params = new URLSearchParams();
+    if (mine) params.set('mine', 'true');
+    if (filters.venue_id) params.set('venue_id', String(filters.venue_id));
+    if (filters.status) params.set('status', filters.status);
+    const query = params.toString();
+    return apiRequest(query ? `/bookings?${query}` : '/bookings');
+  },
 
   createBooking: (payload) =>
     apiRequest('/bookings', {

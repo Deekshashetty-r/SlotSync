@@ -26,13 +26,10 @@ export default function MyBookingsPage({ user, onRefresh }) {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
 
-  const userRole = user?.role;
-
   const loadBookings = useCallback(async () => {
     setLoading(true);
     try {
-      const mineOnly = userRole !== 'ADMIN';
-      const res = await api.getBookings(mineOnly);
+      const res = await api.getBookings(true);
       const list = res.bookings || [];
       setBookings(list);
 
@@ -64,13 +61,12 @@ export default function MyBookingsPage({ user, onRefresh }) {
     } finally {
       setLoading(false);
     }
-  }, [userRole]);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    const mineOnly = userRole !== 'ADMIN';
     api
-      .getBookings(mineOnly)
+      .getBookings(true)
       .then(async (res) => {
         if (cancelled) return;
         const list = res.bookings || [];
@@ -109,7 +105,7 @@ export default function MyBookingsPage({ user, onRefresh }) {
     return () => {
       cancelled = true;
     };
-  }, [userRole]);
+  }, []);
 
   const handleCancel = async (bookingId) => {
     setFeedback(null);
@@ -216,7 +212,7 @@ export default function MyBookingsPage({ user, onRefresh }) {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-[-0.02em] text-white">
-            {user?.role === 'ADMIN' ? 'All Bookings' : 'My Bookings'}
+            My Bookings
           </h1>
           <p className="text-sm text-slate-400 mt-1">
             Track approval status, schedule details, and alternative venue suggestions.

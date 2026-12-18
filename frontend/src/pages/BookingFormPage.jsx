@@ -16,7 +16,7 @@ function getDefaultDateIst() {
   return tomorrow.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 }
 
-export default function BookingFormPage({ bookings = [], onBookingCreated }) {
+export default function BookingFormPage({ onBookingCreated }) {
   const [searchParams] = useSearchParams();
   const initialVenueParam = searchParams.get('venueId');
   const initialDateParam = searchParams.get('date');
@@ -37,6 +37,11 @@ export default function BookingFormPage({ bookings = [], onBookingCreated }) {
       : '12:00';
 
   const [venues, setVenues] = useState([]);
+  const [venueBookingsResult, setVenueBookingsResult] = useState({
+    venueId: '',
+    bookings: [],
+  });
+  const [bookingRefresh, setBookingRefresh] = useState(0);
   const [priorities, setPriorities] = useState([]);
   const [venueId, setVenueId] = useState('');
   const [eventName, setEventName] = useState('');
@@ -94,14 +99,39 @@ export default function BookingFormPage({ bookings = [], onBookingCreated }) {
 
   const selectedVenue = venues.find((v) => v.venue_id === Number(venueId));
 
-  const venueBookings = bookings.filter(
-    (b) =>
-      b.venue_id === Number(venueId) &&
-      b.status !== 'CANCELLED' &&
-      b.status !== 'REJECTED' &&
-      b.status !== 'PREEMPTED'
-  );
+  useEffect(() => {
+    if (!venueId) {
+      return undefined;
+    }
 
+    let cancelled = false;
+    api
+      .getBookings(false, { venue_id: Number(venueId) })
+      .then((res) => {
+        if (cancelled) return;
+        setVenueBookingsResult({
+          venueId,
+          bookings: (res.bookings || []).filter(
+            (booking) =>
+              booking.status !== 'CANCELLED' &&
+              booking.status !== 'REJECTED' &&
+              booking.status !== 'PREEMPTED'
+          ),
+        });
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setFeedback({ type: 'error', text: err.message || 'Failed to load venue schedule.' });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [venueId, bookingRefresh]);
+
+  const venueBookings =
+    venueBookingsResult.venueId === venueId ? venueBookingsResult.bookings : [];
   const capacityRatio = selectedVenue
     ? Math.min(100, Math.round((Number(attendees || 0) / selectedVenue.capacity) * 100))
     : 0;
@@ -168,6 +198,7 @@ export default function BookingFormPage({ bookings = [], onBookingCreated }) {
         text: res.message || `Booking #${res.booking_id} submitted (${res.status}).`,
       });
       setEventName('');
+      setBookingRefresh((refresh) => refresh + 1);
       onBookingCreated?.();
     } catch (err) {
       setFeedback({ type: 'error', text: err.message });

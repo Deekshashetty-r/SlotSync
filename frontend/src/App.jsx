@@ -14,18 +14,13 @@ import { api } from './services/api';
 export default function App() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(() => !localStorage.getItem('token'));
-  const [bookings, setBookings] = useState([]);
   const [notifications, setNotifications] = useState([]);
 
   const refreshData = useCallback(async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
     try {
-      const [bookingsRes, notificationsRes] = await Promise.all([
-        api.getBookings(false),
-        api.getNotifications(),
-      ]);
-      setBookings(bookingsRes.bookings || []);
+      const notificationsRes = await api.getNotifications();
       setNotifications(notificationsRes.notifications || []);
     } catch (err) {
       console.error('Failed to load user data:', err);
@@ -59,10 +54,10 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    Promise.all([api.getBookings(false), api.getNotifications()])
-      .then(([bookingsRes, notificationsRes]) => {
+    api
+      .getNotifications()
+      .then((notificationsRes) => {
         if (cancelled) return;
-        setBookings(bookingsRes.bookings || []);
         setNotifications(notificationsRes.notifications || []);
       })
       .catch((err) => {
@@ -76,7 +71,6 @@ export default function App() {
   const handleLogout = () => {
     localStorage.removeItem('token');
     setUser(null);
-    setBookings([]);
     setNotifications([]);
   };
 
@@ -115,7 +109,7 @@ export default function App() {
               path="/calendar"
               element={
                 user ? (
-                  <CalendarPage bookings={bookings} />
+                  <CalendarPage />
                 ) : (
                   <Navigate to="/login" replace />
                 )
@@ -125,7 +119,7 @@ export default function App() {
               path="/book"
               element={
                 user ? (
-                  <BookingFormPage bookings={bookings} onBookingCreated={refreshData} />
+                  <BookingFormPage onBookingCreated={refreshData} />
                 ) : (
                   <Navigate to="/login" replace />
                 )
